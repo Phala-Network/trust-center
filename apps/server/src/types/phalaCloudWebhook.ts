@@ -29,7 +29,7 @@ export const PhalaCloudPushSchema = z
       UpstreamAppDataSchema.extend({
         app_id: entityId,
         workspace_id: entityId,
-        creator_id: entityId,
+        creator_id: entityId.nullable().optional(),
         app_created_at: timestamp,
         vm_created_at: timestamp,
       }),

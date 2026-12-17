@@ -38,6 +38,7 @@ export function createPhalaCloudIngestService(config: {
   profileService: ProfileService
   appService: AppService
   syncSelectedTasks: SyncService['syncSelectedTasks']
+  deleteS3Object?: (key: string) => Promise<void>
 }) {
   const {db, profileService, appService} = config
 
@@ -107,10 +108,23 @@ export function createPhalaCloudIngestService(config: {
                 tx,
               )
             }
+            const hiddenTransitionIds =
+              await appService.getHiddenTransitionAppIds(appRecords, tx)
             rowsChanged += (await appService.upsertApps(appRecords, tx)).apps
               .length
+            const deletedAppIds: string[] = []
             for (const appId of new Set(body.deleted_apps)) {
-              rowsChanged += await appService.markAppDeleted(appId, tx)
+              const ids = await appService.markAppDeletedIds(appId, tx)
+              deletedAppIds.push(...ids)
+              rowsChanged += ids.length
+            }
+            const idsToPurge = [...hiddenTransitionIds, ...deletedAppIds]
+            if (idsToPurge.length > 0) {
+              await appService.purgeAppArtifacts(
+                idsToPurge,
+                config.deleteS3Object,
+                tx,
+              )
             }
             const values = {
               source: 'push' as const,

@@ -38,6 +38,8 @@ export const env = createEnv({
 
     // Sync service configuration (Phala Cloud API)
     PHALA_CLOUD_API_KEY: z.string().optional(),
+    TRUST_CENTER_API_TOKEN: z.string().optional(),
+    PHALA_CLOUD_API_URL: z.string().url().default('https://cloud-api.phala.com'),
 
     // Cron API authentication (required)
     CRON_API_KEY: z.string().min(1, 'CRON_API_KEY must not be empty'),
@@ -53,3 +55,7 @@ export const env = createEnv({
   },
   runtimeEnv: process.env,
 })
+
+export function getTrustCenterApiToken(): string | undefined {
+  return env.TRUST_CENTER_API_TOKEN || env.PHALA_CLOUD_API_KEY
+}

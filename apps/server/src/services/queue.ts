@@ -19,7 +19,7 @@ import {type Job, Queue, UnrecoverableError, Worker} from 'bullmq'
 import IORedis from 'ioredis'
 import {isAddress} from 'viem'
 
-import {env} from '../env'
+import {env, getTrustCenterApiToken} from '../env'
 import type {AppService} from './appService'
 import type {S3Service} from './s3'
 import type {VerificationTaskService} from './taskService'
@@ -121,6 +121,12 @@ export const createQueueService = (
             throw new Error(`App not found with ID: ${appId}`)
           }
 
+          if (!app.isPublic || !app.flagPublicTcbinfo || app.deleted) {
+            throw new UnrecoverableError(
+              `App ${appId} is not eligible for public verification (isPublic=${app.isPublic}, flagPublicTcbinfo=${app.flagPublicTcbinfo}, deleted=${app.deleted})`,
+            )
+          }
+
           const appLabel = `${app.id}/${app.appName}`
           logContext.app = appLabel
           logContext.domain = app.domain || undefined
@@ -177,8 +183,8 @@ export const createQueueService = (
             domain: app.domain,
             metadata: appMetadata,
             // Authenticates guest-agent-info proxy reads (replaces direct
-            // port-8090 fetches). Same value as the webhook secret.
-            phalaCloudApiKey: env.PHALA_CLOUD_API_KEY,
+            // port-8090 fetches).
+            phalaCloudApiKey: getTrustCenterApiToken(),
           }
 
           // Create a new VerificationService instance for each task to avoid state pollution
@@ -199,14 +205,10 @@ export const createQueueService = (
             }, TIMEOUT_MS)
           })
 
-          // Determine if sensitive data should be masked
-          // Only Rena Labs apps should have masked sensitive data
-          const shouldMaskSensitiveData = app.customUser === 'rena-labs'
-
-          // Merge verification flags with maskSensitiveData setting
+          // Merge verification flags with maskSensitiveData disabled
           const finalVerificationFlags = {
             ...verificationFlags,
-            maskSensitiveData: shouldMaskSensitiveData,
+            maskSensitiveData: false,
           }
 
           // Execute verification using VerificationService with timeout

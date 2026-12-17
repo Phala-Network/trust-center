@@ -1,6 +1,6 @@
 import {VerificationService} from '@phala/dstack-verifier'
 
-import {env} from '../env'
+import {env, getTrustCenterApiToken} from '../env'
 import {type AppService, createAppService} from './appService'
 import {
   type CloudStatusService,
@@ -62,11 +62,13 @@ const buildQueueConfig = (): QueueConfig => ({
 })
 
 const buildSyncConfig = (): SyncServiceConfig | null => {
-  if (!env.PHALA_CLOUD_API_KEY) {
+  const token = getTrustCenterApiToken()
+  if (!token) {
     return null
   }
   return {
-    phalaCloudApiKey: env.PHALA_CLOUD_API_KEY,
+    phalaCloudApiKey: token,
+    phalaCloudApiUrl: env.PHALA_CLOUD_API_URL,
   }
 }
 
@@ -87,17 +89,33 @@ const composeServices = (config: ServiceConfig): Services => {
   // to avoid state pollution between concurrent verifications
   const queue = createQueueService(config.queue, verificationTask, s3, app)
   const sync = config.sync
-    ? createSyncService(config.sync, queue, profile, app)
+    ? createSyncService(
+        {...config.sync, deleteS3Object: s3.deleteObject},
+        queue,
+        profile,
+        app,
+      )
     : null
 
   // Push reception does not require an outbound Phala Cloud read credential.
   const taskSync =
-    sync ?? createSyncService({phalaCloudApiKey: ''}, queue, profile, app)
+    sync ??
+    createSyncService(
+      {
+        phalaCloudApiKey: '',
+        phalaCloudApiUrl: env.PHALA_CLOUD_API_URL,
+        deleteS3Object: s3.deleteObject,
+      },
+      queue,
+      profile,
+      app,
+    )
   const ingest = createPhalaCloudIngestService({
     db: app.getDb(),
     profileService: profile,
     appService: app,
     syncSelectedTasks: taskSync.syncSelectedTasks,
+    deleteS3Object: s3.deleteObject,
   })
   const syncEvents = createSyncEventService(app.getDb())
   const cloudStatus = createCloudStatusService(config.databaseUrl)

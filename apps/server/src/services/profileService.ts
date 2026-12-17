@@ -46,6 +46,9 @@ function validateProfiles(profiles: UpstreamProfileData[]) {
       continue
     }
     const profile = result.data
+    if (profile.entity_type === 'user') {
+      continue
+    }
     upstreamMap.set(`${profile.entity_type}:${profile.entity_id}`, profile)
   }
 
