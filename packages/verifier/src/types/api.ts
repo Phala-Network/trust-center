@@ -10,6 +10,7 @@ import {z} from 'zod'
 import type {VerificationFlags} from '../config'
 import type {DataObject} from './index'
 import type {AppMetadata} from './metadata'
+import type {TrustReportSnapshotV2} from './reportV2'
 import type {AppId, ContractAddress} from './utils'
 
 /**
@@ -54,6 +55,8 @@ export interface VerificationFailure {
 export interface VerificationResponse {
   /** Generated data objects */
   dataObjects: DataObject[]
+  /** Structured v2 snapshot for Verify + Audit Checklist (A-L) */
+  v2?: TrustReportSnapshotV2
   /** Timestamp when verification completed */
   completedAt: string
   /** Any errors that occurred during verification */

@@ -7,12 +7,27 @@ export type {
 } from './config'
 // Config types
 export {runWithVerificationLogContext} from './config'
+// Clients
+export {PhalaCloudApiError, PhalaCloudClient} from './clients/phalaCloudClient'
+export {
+  defaultReferenceValuesClient,
+  ReferenceValuesClient,
+} from './clients/referenceValuesClient'
 // API types
 export type {
   VerificationError,
   VerificationFailure,
   VerificationResponse,
 } from './types/api'
+// V2 report snapshot
+export type {
+  TrustReportInstanceV2,
+  TrustReportSnapshotV2,
+} from './types/reportV2'
+export {
+  TrustReportInstanceV2Schema,
+  TrustReportSnapshotV2Schema,
+} from './types/reportV2'
 // Metadata types
 export type {
   AppMetadata,

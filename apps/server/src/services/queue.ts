@@ -292,6 +292,7 @@ export const createQueueService = (
             s3Key?: string
             s3Bucket?: string
             dataObjects?: string[]
+            reportVersion?: number
           } = {}
 
           // Store result in R2 if successful
@@ -307,6 +308,7 @@ export const createQueueService = (
               s3Key: upload.s3Key,
               s3Bucket: upload.s3Bucket,
               dataObjects: dataObjectIds,
+              reportVersion: result.verificationResult.v2 ? 2 : 1,
             }
 
             console.log(
@@ -326,6 +328,7 @@ export const createQueueService = (
             s3Key?: string
             s3Bucket?: string
             dataObjects?: string[]
+            reportVersion?: number
             errorMessage?: string
           } = {
             status: taskStatus,
