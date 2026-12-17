@@ -3,7 +3,7 @@ import {cookies} from 'next/headers'
 
 import {AttestationDataProvider} from '@/components/attestation-data-provider'
 import {HydrateProvider} from '@/components/hydrate-provider'
-import Panels from '@/components/panels'
+import {ReportWorkspace} from '@/components/report-workspace'
 import {Button} from '@/components/ui/button'
 import type {AppWithTask} from '@/lib/db-types'
 import {PANEL_LAYOUT_STORAGE_KEY} from '@/stores/app'
@@ -64,7 +64,10 @@ export default async function EmbedLayout({
           </div>
 
           <main className="flex-1 overflow-hidden">
-            <Panels defaultLayout={defaultLayout} />
+            <ReportWorkspace
+              defaultLayout={defaultLayout}
+              enabledSshAccess={app.enabledSshAccess}
+            />
           </main>
         </div>
       </AttestationDataProvider>
