@@ -224,7 +224,7 @@ export async function verifyDnsCAA(
       }
     }
 
-    const hasMatchingRecord = caaRecords.every((record) =>
+    const hasMatchingRecord = caaRecords.some((record) =>
       record.data?.includes(acmeAccountUri),
     )
     if (!hasMatchingRecord) {

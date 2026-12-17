@@ -893,7 +893,7 @@ describe('guest-agent-info proxy', () => {
     expect((await verifier.verifyOperatingSystem()).isValid).toBe(true)
 
     expect(guestAgentUrl).toBe(
-      `https://cloud-api.phala.com/api/v1/stats/trust-center/apps/${appId}/guest-agent-info`,
+      `https://cloud-api.phala.com/api/v1/trust-center/apps/${appId}/guest-agent-info`,
     )
     expect(guestAgentUrl).not.toContain('-8090.')
     expect(authorization).toBe('Bearer test-api-key')

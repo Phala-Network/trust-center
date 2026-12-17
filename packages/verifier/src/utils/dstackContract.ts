@@ -1,9 +1,18 @@
-import { createPublicClient, http } from 'viem'
-import type { Chain } from 'viem/chains'
-import { base, mainnet } from 'viem/chains'
+import {createPublicClient, http, parseAbi} from 'viem'
+import type {Chain} from 'viem/chains'
+import {base, baseSepolia, mainnet, sepolia} from 'viem/chains'
 
-import { abi as appAbi } from './abi/DstackApp.json'
-import { abi as kmsAbi } from './abi/DstackKms.json'
+import {abi as appAbi} from './abi/DstackApp.json'
+import {abi as kmsAbi} from './abi/DstackKms.json'
+
+const ERC165_ABI = parseAbi([
+  'function supportsInterface(bytes4 interfaceId) view returns (bool)',
+])
+
+const EPOCH_APP_ABI = parseAbi([
+  'function currentAppEpoch() view returns (uint256)',
+  'function allowedComposeHashesAtEpoch(uint256 epoch, bytes32 composeHash) view returns (bool)',
+])
 
 /**
  * Gets the appropriate chain configuration based on chain ID
@@ -23,6 +32,16 @@ function getChainFromId(chainId: number): {
         chain: base,
         rpcUrl: process.env.BASE_RPC_URL,
       }
+    case 11155111:
+      return {
+        chain: sepolia,
+        rpcUrl: process.env.SEPOLIA_RPC_URL,
+      }
+    case 84532:
+      return {
+        chain: baseSepolia,
+        rpcUrl: process.env.BASE_SEPOLIA_RPC_URL,
+      }
     default:
       throw new Error(`Unsupported chain ID: ${chainId}`)
   }
@@ -30,76 +49,126 @@ function getChainFromId(chainId: number): {
 
 /**
  * Abstract base class for DStack smart contract interactions.
- *
- * Provides common functionality for interacting with DStack contracts
- * deployed on various blockchains (Ethereum mainnet, Base).
  */
 export abstract class DstackContract {
-  /** viem public client for blockchain interactions */
   protected client
-
-  /** Ethereum address of the smart contract */
   public address: `0x${string}`
+  public chainId: number
 
-  /**
-   * Creates a new DStack contract instance.
-   *
-   * @param contractAddress - Ethereum address of the contract
-   * @param chainId - Chain ID (1 for Ethereum mainnet, 8453 for Base)
-   */
   constructor(contractAddress: `0x${string}`, chainId: number) {
     this.address = contractAddress
-    const { chain, rpcUrl } = getChainFromId(chainId)
+    this.chainId = chainId
+    const {chain, rpcUrl} = getChainFromId(chainId)
     this.client = createPublicClient({
       chain,
       transport: http(rpcUrl),
     })
   }
-}
 
-/**
- * DStack App registry contract for managing application compose hashes.
- */
-export class DstackApp extends DstackContract {
   /**
-   * Checks if a compose hash is registered and allowed in the app registry.
-   *
-   * @param composeHashValue - The compose hash to check
-   * @returns Promise resolving to true if the hash is registered
+   * ERC-165 interface probe (returns false if contract does not implement ERC-165).
    */
-  async isComposeHashRegistered(composeHashValue: string): Promise<boolean> {
-    return (await this.client.readContract({
-      address: this.address,
-      abi: appAbi,
-      functionName: 'allowedComposeHashes',
-      args: [composeHashValue],
-    })) as boolean
+  async supportsInterface(interfaceId: `0x${string}`): Promise<boolean> {
+    try {
+      return (await this.client.readContract({
+        address: this.address,
+        abi: ERC165_ABI,
+        functionName: 'supportsInterface',
+        args: [interfaceId],
+      })) as boolean
+    } catch {
+      return false
+    }
   }
 }
 
 /**
- * Information retrieved from the KMS registry contract.
+ * DStack App registry contract for managing application compose hashes.
+ * Supports both legacy allowedComposeHashes(bytes32) and DstackApp 0.6.4+
+ * epoch-based currentAppEpoch() / allowedComposeHashesAtEpoch(uint256, bytes32),
+ * as well as split policy contracts.
  */
+export class DstackApp extends DstackContract {
+  private readonly policyContract?: DstackApp
+
+  constructor(
+    contractAddress: `0x${string}`,
+    chainId: number,
+    policyConfig?: {
+      policyContractAddress?: `0x${string}` | null
+      policyChainId?: number | null
+    },
+  ) {
+    super(contractAddress, chainId)
+    if (
+      policyConfig?.policyContractAddress &&
+      policyConfig?.policyChainId &&
+      policyConfig.policyContractAddress.toLowerCase() !==
+        contractAddress.toLowerCase()
+    ) {
+      this.policyContract = new DstackApp(
+        policyConfig.policyContractAddress,
+        policyConfig.policyChainId,
+      )
+    }
+  }
+
+  async getCurrentAppEpoch(): Promise<bigint | null> {
+    const target = this.policyContract ?? this
+    try {
+      return (await target.client.readContract({
+        address: target.address,
+        abi: EPOCH_APP_ABI,
+        functionName: 'currentAppEpoch',
+      })) as bigint
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Checks if a compose hash is registered and allowed in the app/policy registry.
+   */
+  async isComposeHashRegistered(composeHashValue: string): Promise<boolean> {
+    const target = this.policyContract ?? this
+    const normalizedHash = (
+      composeHashValue.startsWith('0x')
+        ? composeHashValue
+        : `0x${composeHashValue}`
+    ) as `0x${string}`
+
+    // Try DstackApp 0.6.4+ epoch-based check first
+    const epoch = await target.getCurrentAppEpoch()
+    if (epoch !== null) {
+      try {
+        return (await target.client.readContract({
+          address: target.address,
+          abi: EPOCH_APP_ABI,
+          functionName: 'allowedComposeHashesAtEpoch',
+          args: [epoch, normalizedHash],
+        })) as boolean
+      } catch {
+        // Fall through to legacy allowedComposeHashes
+      }
+    }
+
+    return (await target.client.readContract({
+      address: target.address,
+      abi: appAbi,
+      functionName: 'allowedComposeHashes',
+      args: [normalizedHash],
+    })) as boolean
+  }
+}
+
 export interface KmsInfo {
-  /** secp256k1 public key for cryptographic operations */
   k256Pubkey: `0x${string}`
-  /** Certificate Authority public key */
   caPubkey: `0x${string}`
-  /** TEE attestation quote as hex string */
   quote: `0x${string}`
-  /** Event log data as hex string */
   eventlog: `0x${string}`
 }
 
-/**
- * DStack KMS registry contract for managing key management service data.
- */
 export class DstackKms extends DstackContract {
-  /**
-   * Retrieves the Gateway application ID associated with this KMS.
-   *
-   * @returns Promise resolving to the Gateway app ID string
-   */
   async gatewayAppId(): Promise<string> {
     return (await this.client.readContract({
       address: this.address,
@@ -108,11 +177,6 @@ export class DstackKms extends DstackContract {
     })) as string
   }
 
-  /**
-   * Retrieves comprehensive KMS information from the registry contract.
-   *
-   * @returns Promise resolving to KMS information including keys, quote, and event log
-   */
   async kmsInfo(): Promise<KmsInfo> {
     const contractKmsInfo = (await this.client.readContract({
       address: this.address,

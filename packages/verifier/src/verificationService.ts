@@ -5,6 +5,7 @@
  * configuration and flags, collecting DataObjects and tracking execution metadata.
  */
 
+import {PhalaCloudClient} from './clients/phalaCloudClient'
 import type {PhalaCloudConfig, VerificationFlags} from './config'
 import {DEFAULT_VERIFICATION_FLAGS} from './config'
 import type {
@@ -174,7 +175,11 @@ export class VerificationService {
   private async getSystemInfo(
     appConfig: PhalaCloudConfig,
   ): Promise<SystemInfo> {
-    return await PhalaCloudVerifier.getSystemInfo(appConfig.appId)
+    const client = new PhalaCloudClient({
+      apiKey: appConfig.phalaCloudApiKey,
+      baseUrl: appConfig.phalaCloudApiUrl,
+    })
+    return await PhalaCloudVerifier.getSystemInfo(appConfig.appId, client)
   }
 
   /**

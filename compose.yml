@@ -9,7 +9,7 @@ services:
   # Internal attestation verifier; no host port is published.
   dstack-verifier:
     platform: linux/amd64
-    image: ghcr.io/dstack-tee/dstack-verifier:0.6.0-rc5@sha256:3710ec5c408a0d04e408668905152cc8c972396c0fa3d942158c5e67e969628d
+    image: ghcr.io/dstack-tee/dstack-verifier:0.6.6@sha256:ad0c3a2e26a966b42889cc52d74b1e8d391640b5910b2e12ee4af3ef7fc3e8e6
     restart: unless-stopped
     environment:
       DSTACK_VERIFIER_IMAGE_CACHE_DIR: /tmp/dstack-verifier/cache

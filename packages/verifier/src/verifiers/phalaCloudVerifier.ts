@@ -1,5 +1,6 @@
 import {z} from 'zod'
 
+import {PhalaCloudClient} from '../clients/phalaCloudClient'
 import {AppDataObjectGenerator} from '../dataObjects/appDataObjectGenerator'
 import {
   AppInfoSchema,
@@ -38,6 +39,7 @@ import {verifyEventLog} from '../verification/eventLogVerification'
 import {isUpToDate, verifyTeeQuote} from '../verification/hardwareVerification'
 import {
   formatOSVerificationFailure,
+  verifyDstackEvidence,
   verifyOSIntegrityDetailed,
 } from '../verification/osVerification'
 import {verifyComposeHash} from '../verification/sourceCodeVerification'
@@ -48,7 +50,6 @@ type ParsedDstackInstance = z.infer<
 >['instances'][number]
 
 type ValidParsedDstackInstance = ParsedDstackInstance & {
-  quote: string
   eventlog: NonNullable<ParsedDstackInstance['eventlog']>
   image_version: string
 }
@@ -56,8 +57,13 @@ type ValidParsedDstackInstance = ParsedDstackInstance & {
 function isValidDstackInstance(
   instance: ParsedDstackInstance,
 ): instance is ValidParsedDstackInstance {
+  const hasQuote = typeof instance.quote === 'string'
+  const hasSevSnp =
+    instance.tee === 'sev-snp' &&
+    instance.sev_snp !== null &&
+    instance.sev_snp !== undefined
   return (
-    typeof instance.quote === 'string' &&
+    (hasQuote || hasSevSnp) &&
     Array.isArray(instance.eventlog) &&
     typeof instance.image_version === 'string'
   )
@@ -74,6 +80,7 @@ export class PhalaCloudVerifier extends Verifier {
   private appMetadata: CompleteAppMetadata
   private systemInfo: SystemInfo
   private attestationBundle?: AttestationBundle
+  private phalaCloudApiUrl: string
   /** Cached quote data from hardware verification, used for deferred ITA */
   public lastQuoteHex: string | null = null
 
@@ -87,11 +94,17 @@ export class PhalaCloudVerifier extends Verifier {
     metadata: CompleteAppMetadata,
     collector: DataObjectCollector,
     private phalaCloudApiKey?: string,
+    phalaCloudApiUrl?: string,
   ) {
     super(metadata, 'app', collector)
     this.appId = systemInfo.app_id
     this.appMetadata = metadata
     this.systemInfo = systemInfo
+    this.phalaCloudApiUrl = (
+      phalaCloudApiUrl ??
+      process.env.PHALA_CLOUD_API_URL ??
+      'https://cloud-api.phala.com'
+    ).replace(/\/$/, '')
 
     // Only create smart contract if governance is OnChain
     // Get contract_address from systemInfo instead of deriving it from appId
@@ -103,6 +116,10 @@ export class PhalaCloudVerifier extends Verifier {
       this.registrySmartContract = new DstackApp(
         contractAddress,
         metadata.governance.chainId,
+        {
+          policyContractAddress: systemInfo.kms_info.policy_contract_address,
+          policyChainId: systemInfo.kms_info.policy_chain_id,
+        },
       )
     }
 
@@ -110,16 +127,8 @@ export class PhalaCloudVerifier extends Verifier {
     this.dataObjectGenerator = new AppDataObjectGenerator(metadata)
   }
 
-  /**
-   * Guest-agent Info is always read through the Phala Cloud proxy endpoint,
-   * never directly from the app's port 8090 (owner constraint, applies
-   * whatever the app's 8090 setting is). The proxy authenticates with the
-   * shared Phala Cloud API key and selects the app's current CVM by default.
-   * 503 means CVM not running / guest agent unreachable / timeout (transient);
-   * 404 means unknown or deleted app or instance (permanent).
-   */
   private guestAgentInfoUrl(): string {
-    return `https://cloud-api.phala.com/api/v1/stats/trust-center/apps/${this.appId}/guest-agent-info`
+    return `${this.phalaCloudApiUrl}/api/v1/trust-center/apps/${this.appId}/guest-agent-info`
   }
 
   private async fetchGuestAgentInfo(infoUrl: string): Promise<unknown> {
@@ -287,40 +296,18 @@ export class PhalaCloudVerifier extends Verifier {
   /**
    * Static method to fetch system info from Phala Cloud API without instantiating the verifier
    */
-  public static async getSystemInfo(appId: AppId): Promise<SystemInfo> {
-    const apiUrl = `https://cloud-api.phala.com/api/v1/apps/${appId}/attestations`
+  public static async getSystemInfo(
+    appId: AppId,
+    client?: PhalaCloudClient,
+  ): Promise<SystemInfo> {
+    const apiClient = client ?? new PhalaCloudClient()
 
     try {
-      const response = await fetch(apiUrl)
-      if (!response.ok) {
-        if (response.status === 500) {
-          throw new Error(
-            `App '${appId}' not found or is currently down on Phala Cloud (URL: ${apiUrl})`,
-          )
-        }
-        throw new Error(
-          `Phala Cloud API request failed: ${response.status} ${response.statusText} (URL: ${apiUrl})`,
-        )
-      }
-
-      const rawData = await response.json()
-      if (typeof rawData !== 'object' || rawData === null) {
-        throw new Error('Invalid response format from Phala Cloud API')
-      }
-
-      // Parse and validate the response using Zod schema
-      const parseResult = SystemInfoSchema.safeParse(rawData)
-      if (!parseResult.success) {
-        throw new Error(
-          `Failed to parse Phala Cloud response: ${parseResult.error.message}`,
-        )
-      }
+      const parsed = await apiClient.getAttestations(appId)
 
       // Filter out invalid instances before quote normalization. Turned-off
       // instances can contain null fields even though running instances use strings.
-      const validInstances = parseResult.data.instances.filter(
-        isValidDstackInstance,
-      )
+      const validInstances = parsed.instances.filter(isValidDstackInstance)
 
       // Check if instances list is empty (instance is turned off)
       if (validInstances.length === 0) {
@@ -331,24 +318,26 @@ export class PhalaCloudVerifier extends Verifier {
 
       // Transform quotes to ensure they have 0x prefix
       const transformedData: SystemInfo = {
-        ...parseResult.data,
+        ...parsed,
         kms_info: {
-          ...parseResult.data.kms_info,
-          version: createKmsVersion(parseResult.data.kms_info.version),
+          ...parsed.kms_info,
+          version: createKmsVersion(parsed.kms_info.version),
         },
         instances: validInstances.map((instance) => ({
-          quote: instance.quote.startsWith('0x')
-            ? (instance.quote as `0x${string}`)
-            : (`0x${instance.quote}` as `0x${string}`),
+          tee: instance.tee,
+          quote: instance.quote
+            ? instance.quote.startsWith('0x')
+              ? (instance.quote as `0x${string}`)
+              : (`0x${instance.quote}` as `0x${string}`)
+            : ('0x' as `0x${string}`),
+          sev_snp: instance.sev_snp ?? undefined,
           eventlog: instance.eventlog,
           vm_config: instance.vm_config ?? undefined,
           instance_id: instance.instance_id ?? undefined,
           image_version: createImageVersion(instance.image_version),
         })),
-        kms_guest_agent_info:
-          parseResult.data.kms_guest_agent_info ?? undefined,
-        gateway_guest_agent_info:
-          parseResult.data.gateway_guest_agent_info ?? undefined,
+        kms_guest_agent_info: parsed.kms_guest_agent_info ?? undefined,
+        gateway_guest_agent_info: parsed.gateway_guest_agent_info ?? undefined,
       }
 
       return transformedData
@@ -356,7 +345,7 @@ export class PhalaCloudVerifier extends Verifier {
       const errorMessage =
         error instanceof Error
           ? error.message
-          : `Unknown error fetching from Phala Cloud API (${apiUrl})`
+          : 'Unknown error fetching from Phala Cloud API'
       throw new Error(
         `Failed to fetch system info from Phala Cloud: ${errorMessage}`,
       )
@@ -461,7 +450,77 @@ export class PhalaCloudVerifier extends Verifier {
 
     console.log('Event log replay results:', eventLogVerification)
 
-    return {isValid, failures}
+    // Verify all additional running instances (TDX + SEV-SNP)
+    await this.verifyAdditionalInstancesHardware(failures)
+
+    return {isValid: isValid && failures.length === 0, failures}
+  }
+
+  private async verifyAdditionalInstancesHardware(
+    failures: VerificationFailure[],
+  ): Promise<void> {
+    for (let i = 1; i < this.systemInfo.instances.length; i++) {
+      const instance = this.systemInfo.instances[i]!
+      const label = instance.instance_id || `instance-${i}`
+      try {
+        if (instance.tee === 'sev-snp') {
+          if (!instance.sev_snp?.report) {
+            failures.push({
+              componentId: 'app-main',
+              error: `Instance ${label} SEV-SNP attestation report is missing`,
+            })
+          } else if (
+            instance.sev_snp.tcb_status &&
+            instance.sev_snp.tcb_status !== 'UpToDate'
+          ) {
+            failures.push({
+              componentId: 'app-main',
+              error: `Instance ${label} SEV-SNP TCB status is '${instance.sev_snp.tcb_status}' (expected 'UpToDate')`,
+            })
+          }
+          continue
+        }
+
+        if (supportsOnchainKms(this.systemInfo.kms_info.version)) {
+          if (!instance.vm_config) {
+            failures.push({
+              componentId: 'app-main',
+              error: `Instance ${label} VM configuration is unavailable`,
+            })
+            continue
+          }
+          const res = await verifyDstackEvidence({
+            quote: instance.quote,
+            event_log: JSON.stringify(instance.eventlog),
+            vm_config: instance.vm_config,
+          })
+          if (!res.is_valid || res.details.tcb_status !== 'UpToDate') {
+            failures.push({
+              componentId: 'app-main',
+              error:
+                res.reason ||
+                `Instance ${label} attestation failed (status=${res.details.tcb_status ?? 'unknown'})`,
+            })
+          }
+        } else {
+          const quoteResult = await verifyTeeQuote({
+            quote: instance.quote,
+            eventlog: instance.eventlog,
+          })
+          if (!isUpToDate(quoteResult)) {
+            failures.push({
+              componentId: 'app-main',
+              error: `Instance ${label} quote status is '${quoteResult.status}' (expected 'UpToDate')`,
+            })
+          }
+        }
+      } catch (error) {
+        failures.push({
+          componentId: 'app-main',
+          error: `Instance ${label} hardware verification failed: ${error instanceof Error ? error.message : String(error)}`,
+        })
+      }
+    }
   }
 
   private async getLegacyHardwareEvidence() {
@@ -608,7 +667,43 @@ export class PhalaCloudVerifier extends Verifier {
       this.dataObjectGenerator
         .generateVerifiedOSDataObjects(appInfo, result)
         .forEach((obj) => this.createDataObject(obj))
-      return {isValid: true, failures}
+
+      // Verify OS integrity for all additional running instances
+      for (let i = 1; i < this.systemInfo.instances.length; i++) {
+        const instance = this.systemInfo.instances[i]!
+        const label = instance.instance_id || `instance-${i}`
+        if (instance.tee === 'sev-snp') {
+          if (!instance.sev_snp?.report) {
+            failures.push({
+              componentId: 'app-main',
+              error: `Instance ${label} SEV-SNP OS evidence is missing`,
+            })
+          }
+          continue
+        }
+        if (!instance.vm_config) {
+          failures.push({
+            componentId: 'app-main',
+            error: `Instance ${label} VM configuration is unavailable`,
+          })
+          continue
+        }
+        const extraResult = await verifyDstackEvidence({
+          quote: instance.quote,
+          event_log: JSON.stringify(instance.eventlog),
+          vm_config: instance.vm_config,
+        })
+        if (!extraResult.is_valid || !extraResult.details.os_image_hash_verified) {
+          failures.push({
+            componentId: 'app-main',
+            error:
+              extraResult.reason ||
+              `Instance ${label} OS verification failed`,
+          })
+        }
+      }
+
+      return {isValid: failures.length === 0, failures}
     }
 
     // Get image version from first instance
