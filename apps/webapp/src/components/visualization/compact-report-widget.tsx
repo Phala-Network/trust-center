@@ -14,7 +14,7 @@ import {
   TopBranding,
 } from '@/components/visualization/report-components'
 import {REPORT_ITEMS} from '@/data/report-items'
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 import {appWithTaskAtom} from '@/stores/app'
 
 interface TrustSection {

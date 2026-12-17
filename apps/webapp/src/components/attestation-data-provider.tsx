@@ -5,7 +5,7 @@ import {useEffect, useState} from 'react'
 
 import {AttestationDataProvider as ContextProvider} from '@/components/attestation-data-context'
 import type {Data} from '@/data/schema'
-import {fetchDataFromS3Client} from '@/lib/s3-data-client'
+import {fetchAppReportClient} from '@/lib/s3-data-client'
 import {appWithTaskAtom} from '@/stores/app'
 
 interface AttestationDataProviderProps {
@@ -24,7 +24,7 @@ export function AttestationDataProvider({
 
   useEffect(() => {
     const fetchAttestationData = async () => {
-      if (!app?.task.s3Key) {
+      if (!app?.id) {
         setAttestationData([])
         setLoading(false)
         return
@@ -34,7 +34,7 @@ export function AttestationDataProvider({
       setError(null)
 
       try {
-        const data = await fetchDataFromS3Client(app.task.s3Key)
+        const data = await fetchAppReportClient(app.id, app.task.id)
         if (data) {
           setAttestationData(data)
         } else {
@@ -51,7 +51,7 @@ export function AttestationDataProvider({
     }
 
     fetchAttestationData()
-  }, [app?.task.s3Key])
+  }, [app?.id, app?.task.id])
 
   // Show error if data loading failed
   if (error) {

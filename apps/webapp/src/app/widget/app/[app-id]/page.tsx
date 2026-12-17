@@ -51,6 +51,11 @@ export default async function WidgetAppPage({
   }
 
   return (
-    <WidgetClient app={app} appId={appId} taskId={app.id} config={config} />
+    <WidgetClient
+      app={app}
+      appId={appId}
+      taskId={app.task.id}
+      config={config}
+    />
   )
 }

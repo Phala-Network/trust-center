@@ -164,9 +164,7 @@ export default async function Image({params}: PageProps) {
   const displayUser =
     app.workspaceProfile?.displayName || app.customUser || undefined
   const rawAvatarUrl =
-    app.profile?.fullAvatarUrl ||
-    app.workspaceProfile?.fullAvatarUrl ||
-    app.userProfile?.fullAvatarUrl
+    app.profile?.fullAvatarUrl || app.workspaceProfile?.fullAvatarUrl
 
   // Convert relative URLs to absolute for OG image generation
   const avatarUrl = rawAvatarUrl?.startsWith('/')

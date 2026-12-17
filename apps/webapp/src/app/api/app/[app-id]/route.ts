@@ -29,7 +29,6 @@ export async function GET(request: NextRequest, {params}: RouteParams) {
     id: appId,
     status: task.status,
     taskId: task.taskId,
-    errorMessage: task.errorMessage,
     verificationFlags: task.verificationFlags,
     startedAt: task.startedAt,
     finishedAt: task.finishedAt,
