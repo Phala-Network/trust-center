@@ -64,6 +64,29 @@ export interface VerificationResponse {
   success: boolean
 }
 
+export interface TcbEvaluationResponse {
+  app_id?: string
+  status?: string
+  tcb_status?: string
+  advisory_ids?: string[]
+  instances?: Array<Record<string, unknown>>
+  evaluated_at?: string
+  [key: string]: unknown
+}
+
+export interface ContractFactsResponse {
+  app_id?: string
+  chain_id?: number | null
+  contract_address?: string | null
+  policy_chain_id?: number | null
+  policy_contract_address?: string | null
+  current_epoch?: number | null
+  allowed_compose_hashes?: string[]
+  kms_contract_address?: string | null
+  kms_slug?: string | null
+  [key: string]: unknown
+}
+
 /**
  * Zod schema for app ID (without 0x prefix, defensive - strips if present)
  */

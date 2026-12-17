@@ -23,6 +23,18 @@ export const QuoteSchema = z
     'Quote must be a hex string starting with 0x',
   )
 
+export const TeeTypeSchema = z.enum(['tdx', 'sev-snp'])
+
+export const SevSnpReportSchema = z
+  .object({
+    report: z.string().optional(),
+    cert_chain: z.string().optional(),
+    measurement: z.string().optional(),
+    tcb_status: z.string().optional(),
+    advisory_ids: z.array(z.string()).optional(),
+  })
+  .passthrough()
+
 export const KmsInfoSchema = z.object({
   contract_address: z
     .string()
@@ -30,6 +42,14 @@ export const KmsInfoSchema = z.object({
     .nullable()
     .pipe(z.union([z.null(), ContractAddressSchema])),
   chain_id: z.number().nullable(),
+  slug: z.string().nullable().optional(),
+  policy_chain_id: z.number().nullable().optional(),
+  policy_contract_address: z
+    .string()
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .pipe(z.union([z.null(), ContractAddressSchema]))
+    .optional(),
   version: z.string(),
   url: z.string(),
   gateway_app_id: z
@@ -38,6 +58,7 @@ export const KmsInfoSchema = z.object({
     .nullable()
     .pipe(z.union([z.null(), AppIdSchema])),
   gateway_app_url: z.string(),
+  gateway_base_domain: z.string().nullable().optional(),
   kms_type: z.string().optional(),
 })
 
@@ -63,7 +84,9 @@ export const InstanceTcbInfoSchema = z.object({
  */
 export const DstackInstanceSchema = z
   .object({
+    tee: TeeTypeSchema.optional(),
     quote: z.string().nullable().optional(),
+    sev_snp: SevSnpReportSchema.nullable().optional(),
     instance_id: z.string().nullable().optional(),
     vm_config: z.string().nullable().optional(),
     // Old format: top-level eventlog
@@ -199,6 +222,109 @@ export const SystemInfoSchema = z.object({
   kms_guest_agent_info: GuestAgentInfoSchema.nullable().optional(),
   gateway_guest_agent_info: GuestAgentInfoSchema.nullable().optional(),
 })
+
+export const TcbEvaluationResponseSchema = z
+  .object({
+    app_id: z.string().optional(),
+    status: z.string().optional(),
+    tcb_status: z.string().optional(),
+    advisory_ids: z.array(z.string()).optional(),
+    instances: z.array(z.record(z.string(), z.unknown())).optional(),
+    evaluated_at: z.string().optional(),
+  })
+  .passthrough()
+
+export const ContractFactsResponseSchema = z
+  .object({
+    app_id: z.string().optional(),
+    chain_id: z.number().nullable().optional(),
+    contract_address: z.string().nullable().optional(),
+    policy_chain_id: z.number().nullable().optional(),
+    policy_contract_address: z.string().nullable().optional(),
+    current_epoch: z.number().nullable().optional(),
+    allowed_compose_hashes: z.array(z.string()).optional(),
+    kms_contract_address: z.string().nullable().optional(),
+    kms_slug: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+export const KmsListItemSchema = z
+  .object({
+    slug: z.string(),
+    name: z.string().optional(),
+    chain_id: z.number().nullable().optional(),
+    contract_address: z.string().nullable().optional(),
+    policy_chain_id: z.number().nullable().optional(),
+    policy_contract_address: z.string().nullable().optional(),
+    gateway_app_id: z.string().nullable().optional(),
+    gateway_base_domain: z.string().nullable().optional(),
+    url: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+export const KmsReferenceValuesSchema = z
+  .object({
+    slug: z.string().optional(),
+    mrtd: z.string().nullable().optional(),
+    rtmr0: z.string().nullable().optional(),
+    rtmr1: z.string().nullable().optional(),
+    rtmr2: z.string().nullable().optional(),
+    rtmr3: z.string().nullable().optional(),
+    os_image_hash: z.string().nullable().optional(),
+    compose_hash: z.string().nullable().optional(),
+    app_id: z.string().nullable().optional(),
+    chain_id: z.number().nullable().optional(),
+    contract_address: z.string().nullable().optional(),
+    policy_chain_id: z.number().nullable().optional(),
+    policy_contract_address: z.string().nullable().optional(),
+    version: z.string().nullable().optional(),
+    quote: z.string().nullable().optional(),
+    event_log: EventLogSchema.nullable().optional(),
+    app_compose: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+export const GatewayReferenceValuesSchema = z
+  .object({
+    slug: z.string().optional(),
+    gateway_app_id: z.string().nullable().optional(),
+    gateway_base_domain: z.string().nullable().optional(),
+    os_image_hash: z.string().nullable().optional(),
+    compose_hash: z.string().nullable().optional(),
+    mrtd: z.string().nullable().optional(),
+    rtmr0: z.string().nullable().optional(),
+    rtmr1: z.string().nullable().optional(),
+    rtmr2: z.string().nullable().optional(),
+    rtmr3: z.string().nullable().optional(),
+    quote: z.string().nullable().optional(),
+    event_log: EventLogSchema.nullable().optional(),
+    app_compose: z.string().nullable().optional(),
+  })
+  .passthrough()
+
+export const OsImagesRegistrySchema = z
+  .object({
+    images: z.array(z.record(z.string(), z.unknown())).optional(),
+  })
+  .passthrough()
+
+export const VerificationDevicesSchema = z
+  .object({
+    devices: z.array(z.record(z.string(), z.unknown())).optional(),
+  })
+  .passthrough()
+
+export const PreLaunchScriptResponseSchema = z
+  .object({
+    scripts: z.array(z.record(z.string(), z.unknown())).optional(),
+  })
+  .passthrough()
+
+export const ManagedInitScriptsResponseSchema = z
+  .object({
+    scripts: z.array(z.record(z.string(), z.unknown())).optional(),
+  })
+  .passthrough()
 
 export const AppComposeSchema = z.object({
   manifest_version: z.number(),

@@ -54,6 +54,8 @@ export const PhalaCloudConfigSchema = z.object({
    * port-8090 fetches.
    */
   phalaCloudApiKey: z.string().optional(),
+  /** Base URL for Phala Cloud Trust Center API */
+  phalaCloudApiUrl: z.string().url().optional(),
 })
 
 /**
