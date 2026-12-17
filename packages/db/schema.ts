@@ -176,6 +176,9 @@ export const appsTable = pgTable(
     creatorId: integer().notNull(),
     chainId: integer(),
     kmsContractAddress: text(),
+    kmsSlug: text('kms_slug'),
+    policyChainId: integer('policy_chain_id'),
+    policyContractAddress: text('policy_contract_address'),
     baseImage: text().notNull(),
     tproxyBaseDomain: text(),
     gatewayDomainSuffix: text(),
@@ -185,8 +188,10 @@ export const appsTable = pgTable(
     email: text(), // Creator email
     customUser: text(), // Custom user label determined by business rules (e.g., 'Crossmint', 'Vana', 'NEAR')
 
-    // Status
+    // Status & opt-in flags
     isPublic: boolean().notNull().default(false), // Whether app is listed publicly
+    flagPublicTcbinfo: boolean('flag_public_tcbinfo').default(true).notNull(),
+    enabledSshAccess: boolean('enabled_ssh_access').default(false).notNull(),
     deleted: boolean().notNull().default(false), // Whether app is deleted from upstream
 
     // Timestamps
@@ -237,6 +242,7 @@ export const verificationTasksTable = pgTable(
     s3Key: text(),
     s3Bucket: text(),
     dataObjects: jsonb().$type<string[]>(), // Array of data object IDs
+    reportVersion: integer('report_version').default(1).notNull(),
 
     // Timestamps
     createdAt: timestamp().notNull().defaultNow(),
