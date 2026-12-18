@@ -2,6 +2,8 @@
 
 This runbook describes the ordered steps to relaunch Phala Trust Center with private R2 storage, opt-in TCB info filtering, the modern verifier (`dstack-verifier:0.6.6`), and the Verify + Audit Checklist (A–L) UI.
 
+No new PostgreSQL Drizzle migrations are required for this release (`apps` and `verification_tasks` keep the `0000`–`0008` schema; `flag_public_tcbinfo` is folded into `apps.is_public`, and `v2` report snapshots are stored inside the private R2 JSON payload).
+
 ---
 
 ## 1. Environment Configuration
@@ -17,51 +19,47 @@ This runbook describes the ordered steps to relaunch Phala Trust Center with pri
 - `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`: Server-only R2 credentials used by `/api/app/[app-id]/report`.
 - `PHALA_CLOUD_API_URL`: Defaults to `https://cloud-api.phala.com`.
 - `TRUST_CENTER_API_TOKEN`: Used by `/api/verification/lookups/*` proxy routes.
+- `TRUST_CENTER_ACCESS_TOKEN` (optional): When set, gates the entire webapp (`matcher: '/:path*'`) for pre-launch/staging testing (`Authorization: Bearer <token>`, `X-Trust-Center-Token: <token>`, `tc_access_token` cookie, or `GET ?token=<token>` which sets the `HttpOnly` cookie and redirects 302). Unset to open public access.
 - Ensure public R2 bucket access is disabled (`NEXT_PUBLIC_S3_BUCKET_URL` is optional and should be unset in production).
 
 ---
 
-## 2. Database Migration
+## 2. Phala Cloud Opt-In Reset & Legacy Data / R2 Purge
 
-Apply Drizzle migration `0009_trust_center_opt_in_and_v2_reports.sql`:
-
-```bash
-bun --cwd packages/db migrate
-```
-
-Verify the new columns exist on `apps` (`kms_slug`, `policy_chain_id`, `policy_contract_address`, `flag_public_tcbinfo`, `enabled_ssh_access`) and `verification_tasks` (`report_version`).
-
----
-
-## 3. Legacy Data & R2 Purge
-
-Before syncing fresh opt-in data, inspect and purge legacy `verification_tasks`, `apps`, `profiles`, and their R2 objects:
-
-1. **Dry-run (default)**:
+1. **Reset legacy Phala Cloud `listed` flags** (in `teehouse`) before syncing fresh opt-in data:
+   ```bash
+   python scripts/reset_cvm_listed_for_trust_center.py
+   ```
+   (Add `--execute` after reviewing the dry-run output.)
+2. **Dry-run legacy Trust Center DB & R2 purge (default)**:
    ```bash
    bun run packages/db/scripts/purge-legacy-data.ts
    ```
-2. **Execute purge (DB + S3 objects)**:
+3. **Execute purge (DB + S3 objects)**:
    ```bash
    bun run packages/db/scripts/purge-legacy-data.ts --execute --purge-s3
    ```
 
 ---
 
-## 4. Deploy Verifier & Server
+## 3. Deploy Verifier & Server
 
 1. Pull and start `dstack-verifier:0.6.6` (pinned digest in `compose.yml`) alongside `server` and `redis`.
 2. Trigger initial sync (or wait for cron ticks) against `/api/v1/trust-center/apps` and `/api/v1/trust-center/profiles`.
-3. Confirm only `listed = true` and `flag_public_tcbinfo = true` apps are queued and verified with `report_version = 2`.
+3. Confirm only `listed = true` and `flag_public_tcbinfo = true` apps are persisted with `is_public = true`, queued, and verified with `v2` snapshots in R2.
 
 ---
 
-## 5. Deploy Webapp & Smoke Checks
+## 4. Staged Testing (`TRUST_CENTER_ACCESS_TOKEN`) & Public Relaunch
 
-Once PR 4/4 (`chore/tc-4-exit-maintenance-and-relaunch`) is deployed, maintenance 503 responses are replaced by the `/app/:path*/embed` CSP/origin guard.
-
-Verify:
-- `GET /api/apps` returns only listed, opted-in, non-deleted apps without `s3Key`, `errorMessage`, or `userProfile`.
-- `GET /api/app/<hidden-or-missing-id>/report` returns `404` with `Cache-Control: no-store`.
-- `GET /app/<public-app-id>` renders the Verify & Audit Checklist (A–L) UI and runs browser-side `D1`, `D4a`, `B3`, `A3`, `A5` checks.
-- `GET /app/<public-app-id>/embed` enforces `frame-ancestors` CSP and origin/referer allowlist in production.
+1. **Gated staging smoke check (with `TRUST_CENTER_ACCESS_TOKEN` set)**:
+   - Unauthenticated `GET /api/apps` returns `401 {"error":"Unauthorized"}` (`Cache-Control: no-store`).
+   - Unauthenticated `GET /` returns `401` (`Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`) while `chore/tc-4-exit-maintenance-and-relaunch` is active (or `503` maintenance HTML before PR 4/4).
+   - Authenticated via `GET /?token=<token>` redirects `302` to `/` with `tc_access_token` `HttpOnly` cookie set.
+2. **Open public access**:
+   - Unset `TRUST_CENTER_ACCESS_TOKEN` in webapp deployment and redeploy/restart.
+3. **Public smoke checks**:
+   - `GET /api/apps` returns only listed, opted-in, non-deleted apps without `s3Key`, `errorMessage`, or `userProfile`.
+   - `GET /api/app/<hidden-or-missing-id>/report` returns `404` with `Cache-Control: no-store`.
+   - `GET /app/<public-app-id>` renders the Verify & Audit Checklist (A–L) UI and runs browser-side `D1`, `D4a`, `B3`, `A3`, `A5` checks.
+   - `GET /app/<public-app-id>/embed` enforces `frame-ancestors` CSP and origin/referer allowlist in production.
