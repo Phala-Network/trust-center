@@ -96,18 +96,14 @@ describe('zero-leak sync & purge unit tests', () => {
     }) as typeof fetch
 
     try {
-      const appService = createAppService('postgres://postgres@127.0.0.1:1/db')
-      const profileService = createProfileService(
-        'postgres://postgres@127.0.0.1:1/db',
-      )
       const syncService = createSyncService(
         {
           phalaCloudApiKey: 'test-tc-token',
           phalaCloudApiUrl: 'https://cloud-api.example.test/',
         },
         {} as QueueService,
-        profileService,
-        appService,
+        {} as ReturnType<typeof createProfileService>,
+        {getDb: () => ({})} as unknown as ReturnType<typeof createAppService>,
       )
 
       await syncService.fetchApps()
