@@ -1,6 +1,6 @@
 import {VerificationService} from '@phala/dstack-verifier'
 
-import {env, getTrustCenterApiToken} from '../env'
+import {env} from '../env'
 import {type AppService, createAppService} from './appService'
 import {
   type CloudStatusService,
@@ -62,7 +62,7 @@ const buildQueueConfig = (): QueueConfig => ({
 })
 
 const buildSyncConfig = (): SyncServiceConfig | null => {
-  const token = getTrustCenterApiToken()
+  const token = env.PHALA_CLOUD_API_KEY
   if (!token) {
     return null
   }

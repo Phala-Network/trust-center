@@ -19,7 +19,7 @@ import {type Job, Queue, UnrecoverableError, Worker} from 'bullmq'
 import IORedis from 'ioredis'
 import {isAddress} from 'viem'
 
-import {env, getTrustCenterApiToken} from '../env'
+import {env} from '../env'
 import type {AppService} from './appService'
 import type {S3Service} from './s3'
 import type {VerificationTaskService} from './taskService'
@@ -184,7 +184,7 @@ export const createQueueService = (
             metadata: appMetadata,
             // Authenticates guest-agent-info proxy reads (replaces direct
             // port-8090 fetches).
-            phalaCloudApiKey: getTrustCenterApiToken(),
+            phalaCloudApiKey: env.PHALA_CLOUD_API_KEY,
           }
 
           // Create a new VerificationService instance for each task to avoid state pollution

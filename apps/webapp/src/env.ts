@@ -12,7 +12,7 @@ export const env = createEnv({
       .string()
       .url()
       .default('https://cloud-api.phala.com'),
-    TRUST_CENTER_API_TOKEN: z.string().optional(),
+    PHALA_CLOUD_API_KEY: z.string().optional(),
     TRUST_CENTER_ACCESS_TOKEN: z.string().optional(),
   },
   client: {
