@@ -13,6 +13,7 @@ export const env = createEnv({
       .url()
       .default('https://cloud-api.phala.com'),
     TRUST_CENTER_API_TOKEN: z.string().optional(),
+    TRUST_CENTER_ACCESS_TOKEN: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_S3_BUCKET_URL: z.url().optional(),
