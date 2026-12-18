@@ -22,7 +22,6 @@ export interface UpdateVerificationTaskData {
   s3Key?: string
   s3Bucket?: string
   dataObjects?: string[]
-  reportVersion?: number
   dstackVersion?: string
 }
 
