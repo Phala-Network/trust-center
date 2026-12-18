@@ -9,7 +9,7 @@ No new PostgreSQL Drizzle migrations are required for this release (`apps` and `
 ## 1. Environment Configuration
 
 ### Server (`apps/server`)
-- `TRUST_CENTER_API_TOKEN`: Dedicated token for `/api/v1/trust-center/*` (falls back to `PHALA_CLOUD_API_KEY` if unset).
+- `PHALA_CLOUD_API_KEY`: Shared Cloud service token for `/api/v1/trust-center/*` and webhook HMAC verification (matches `teehouse`'s `STATS_API_TOKEN`).
 - `PHALA_CLOUD_API_URL`: Defaults to `https://cloud-api.phala.com`.
 - `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`: Private R2/S3 bucket credentials.
 - `DATABASE_URL`, `REDIS_URL`, `CRON_API_KEY`.
@@ -18,7 +18,7 @@ No new PostgreSQL Drizzle migrations are required for this release (`apps` and `
 - `DATABASE_POSTGRES_URL`: Read/write PostgreSQL connection string.
 - `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`: Server-only R2 credentials used by `/api/app/[app-id]/report`.
 - `PHALA_CLOUD_API_URL`: Defaults to `https://cloud-api.phala.com`.
-- `TRUST_CENTER_API_TOKEN`: Used by `/api/verification/lookups/*` proxy routes.
+- `PHALA_CLOUD_API_KEY`: Used by `/api/verification/lookups/*` proxy routes (matches `teehouse`'s `STATS_API_TOKEN`).
 - `TRUST_CENTER_ACCESS_TOKEN` (optional): When set, gates the entire webapp (`matcher: '/:path*'`) for pre-launch/staging testing (`Authorization: Bearer <token>`, `X-Trust-Center-Token: <token>`, `tc_access_token` cookie, or `GET ?token=<token>` which sets the `HttpOnly` cookie and redirects 302). Unset to open public access.
 - Ensure public R2 bucket access is disabled (`NEXT_PUBLIC_S3_BUCKET_URL` is optional and should be unset in production).
 
