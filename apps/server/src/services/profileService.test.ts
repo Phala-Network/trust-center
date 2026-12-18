@@ -20,7 +20,7 @@ if (
 }
 const suite = url ? describe : describe.skip
 const profile = (id: number): UpstreamProfileData => ({
-  entity_type: 'user',
+  entity_type: 'workspace',
   entity_id: id,
   display_name: `User ${id}`,
   avatar_url: null,
@@ -178,33 +178,40 @@ suite('Full profile reconciliation with real PostgreSQL', () => {
   })
 
   test('invariant: full-snapshot deletion, guards, deduplication and partial writes retain their contracts', async () => {
-    const user = profile(1)
-    const workspace = {...profile(1), entity_type: 'workspace' as const}
-    const app = {...profile(1), entity_type: 'app' as const}
-    expect(await sync([user, workspace, app])).toEqual({
+    const user = {...profile(1), entity_type: 'user' as const}
+    const workspace = profile(1)
+    const app1 = {...profile(1), entity_type: 'app' as const}
+    const app2 = {...profile(2), entity_type: 'app' as const}
+    expect(await sync([user, workspace, app1, app2])).toEqual({
       upserted: 3,
       deleted: 0,
     })
     expect(await sync([])).toEqual({upserted: 0, deleted: 0})
     expect(
       await sync([
-        {...user, entity_type: 'invalid'} as unknown as UpstreamProfileData,
+        {...workspace, entity_type: 'invalid'} as unknown as UpstreamProfileData,
       ]),
     ).toEqual({upserted: 0, deleted: 0})
     expect(await db.select().from(profilesTable)).toHaveLength(3)
     expect(
       await db.transaction((tx) =>
-        service.upsertProfiles([{...user, display_name: 'Partial'}], tx),
+        service.upsertProfiles(
+          [user, {...workspace, display_name: 'Partial'}],
+          tx,
+        ),
       ),
     ).toBe(1)
     expect(
       await db.transaction((tx) =>
-        service.upsertProfiles([{...user, display_name: 'Partial'}], tx),
+        service.upsertProfiles(
+          [user, {...workspace, display_name: 'Partial'}],
+          tx,
+        ),
       ),
     ).toBe(0)
     expect(await db.select().from(profilesTable)).toHaveLength(3)
     expect(
-      await sync([user, {...user, display_name: 'Last'}, workspace]),
+      await sync([user, workspace, {...workspace, display_name: 'Last'}, app1]),
     ).toEqual({upserted: 1, deleted: 1})
     const rows = await db
       .select()
@@ -213,12 +220,13 @@ suite('Full profile reconciliation with real PostgreSQL', () => {
     expect(
       rows.map((row) => [row.entityType, row.displayName, row.updatedAt]),
     ).toEqual([
-      ['user', 'Last', null],
-      ['workspace', 'User 1', null],
+      ['app', 'User 1', null],
+      ['workspace', 'Last', null],
     ])
     const unchanged = await measure([
-      {...user, display_name: 'Last'},
-      workspace,
+      user,
+      {...workspace, display_name: 'Last'},
+      app1,
     ])
     expect(unchanged.counts).toEqual({upserted: 0, deleted: 0})
     expect(unchanged.queries.reduce((sum, q) => sum + q.parameters, 0)).toBe(0)

@@ -33,7 +33,7 @@ const suite = databaseUrl ? describe : describe.skip
 
 function profile(id: number, name = `User ${id}`): UpstreamProfileData {
   return {
-    entity_type: 'user',
+    entity_type: 'workspace',
     entity_id: id,
     display_name: name,
     avatar_url: null,
@@ -128,8 +128,8 @@ suite('Transactional partial writes with real PostgreSQL', () => {
       [1, 'Changed'],
       [3, 'User 3'],
     ])
-    expect(await profiles.deleteProfile('user', 1, db)).toBe(1)
-    expect(await profiles.deleteProfile('user', 1, db)).toBe(0)
+    expect(await profiles.deleteProfile('workspace', 1, db)).toBe(1)
+    expect(await profiles.deleteProfile('workspace', 1, db)).toBe(0)
     expect(await db.select().from(profilesTable)).toHaveLength(1)
   })
 
@@ -183,7 +183,7 @@ suite('Transactional partial writes with real PostgreSQL', () => {
       [1, 'User 1'],
       [2, 'User 2'],
     ])
-    expect(await profiles.deleteProfile('workspace', 1, db)).toBe(0)
+    expect(await profiles.deleteProfile('app', 1, db)).toBe(0)
     expect(await db.select().from(profilesTable)).toHaveLength(2)
   })
 

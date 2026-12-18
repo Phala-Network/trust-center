@@ -45,7 +45,7 @@ const suite = url ? describe : describe.skip
 const connectionUrl = url ?? 'postgres://postgres@127.0.0.1:1/unused_test_db'
 
 const profile = (id: number): UpstreamProfileData => ({
-  entity_type: 'user',
+  entity_type: 'workspace',
   entity_id: id,
   display_name: `User ${id}`,
   avatar_url: null,

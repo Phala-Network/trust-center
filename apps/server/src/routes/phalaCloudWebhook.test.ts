@@ -34,7 +34,7 @@ const suite = url ? describe : describe.skip
 const connectionUrl = url ?? 'postgres://postgres@127.0.0.1:1/unused_test_db'
 const secret = 'test-only-not-a-deployment-secret'
 const profile = (id: number, name = `User ${id}`) => ({
-  entity_type: 'user' as const,
+  entity_type: 'workspace' as const,
   entity_id: id,
   display_name: name,
   avatar_url: null,
@@ -161,7 +161,7 @@ describe('Phala Cloud authentication and transport', () => {
           request(
             event({
               profiles: [profile(1)],
-              deleted_profiles: [{entity_type: 'user', entity_id: 1}],
+              deleted_profiles: [{entity_type: 'workspace', entity_id: 1}],
             }),
           ),
         )
@@ -313,7 +313,7 @@ suite('Phala Cloud webhook with real PostgreSQL', () => {
         await api.handle(
           request(
             event({
-              deleted_profiles: [{entity_type: 'user', entity_id: 1}],
+              deleted_profiles: [{entity_type: 'workspace', entity_id: 1}],
               deleted_apps: [11],
             }),
           ),
@@ -403,7 +403,7 @@ suite('Phala Cloud webhook with real PostgreSQL', () => {
     await appService.upsertApps([convertToAppRecord(appRow(12))])
     const payload = event({
       profiles: [profile(1)],
-      deleted_profiles: [{entity_type: 'user', entity_id: 2}],
+      deleted_profiles: [{entity_type: 'workspace', entity_id: 2}],
       apps: [appRow(11)],
       deleted_apps: [12],
     })

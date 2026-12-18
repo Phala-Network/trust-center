@@ -203,7 +203,7 @@ suite('app full-sync performance with real PostgreSQL', () => {
         Object.assign(
           async (request: string | URL | Request) => {
             expect(String(request)).toBe(
-              'https://cloud-api.phala.com/api/v1/stats/dstack_app',
+              'https://cloud-api.phala.com/api/v1/trust-center/apps',
             )
             return new Response(JSON.stringify({data: upstream}), {
               headers: {'content-type': 'application/json'},
@@ -257,7 +257,7 @@ suite('app full-sync performance with real PostgreSQL', () => {
         sent_at: new Date().toISOString(),
         profiles: [
           {
-            entity_type: 'user',
+            entity_type: 'workspace',
             entity_id: 900001,
             display_name: 'Synthetic pushed profile',
             avatar_url: null,
