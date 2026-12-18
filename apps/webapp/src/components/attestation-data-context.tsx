@@ -8,6 +8,8 @@ import {
   useState,
 } from 'react'
 
+import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
+
 import type {Data} from '@/data/schema'
 import type {ProfileDisplay} from '@/lib/db-types'
 import type {CompactMode, ViewType} from '@/stores/app'
@@ -15,6 +17,7 @@ import type {CompactMode, ViewType} from '@/stores/app'
 interface AttestationDataContextType {
   // Data
   attestationData: Data
+  reportV2: TrustReportSnapshotV2 | null
   loading: boolean
   error: string | null
   appProfile: ProfileDisplay | null // App profile for app-main description
@@ -44,6 +47,7 @@ const AttestationDataContext = createContext<AttestationDataContextType | null>(
 interface AttestationDataProviderProps {
   children: ReactNode
   attestationData: Data
+  reportV2?: TrustReportSnapshotV2 | null
   loading: boolean
   error: string | null
   appProfile?: ProfileDisplay | null
@@ -53,6 +57,7 @@ interface AttestationDataProviderProps {
 export function AttestationDataProvider({
   children,
   attestationData,
+  reportV2 = null,
   loading,
   error,
   appProfile = null,
@@ -85,6 +90,7 @@ export function AttestationDataProvider({
     <AttestationDataContext.Provider
       value={{
         attestationData,
+        reportV2,
         loading,
         error,
         appProfile,

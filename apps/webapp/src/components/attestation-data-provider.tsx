@@ -1,5 +1,6 @@
 'use client'
 
+import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
 import {useAtom} from 'jotai'
 import {useEffect, useState} from 'react'
 
@@ -19,6 +20,7 @@ export function AttestationDataProvider({
 }: AttestationDataProviderProps) {
   const [app] = useAtom(appWithTaskAtom)
   const [attestationData, setAttestationData] = useState<Data>([])
+  const [reportV2, setReportV2] = useState<TrustReportSnapshotV2 | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -34,17 +36,20 @@ export function AttestationDataProvider({
       setError(null)
 
       try {
-        const data = await fetchAppReportClient(app.id, app.task.id)
-        if (data) {
-          setAttestationData(data)
+        const result = await fetchAppReportClient(app.id, app.task.id)
+        if (result) {
+          setAttestationData(result.dataObjects)
+          setReportV2(result.v2)
         } else {
           setError('Failed to load attestation data')
           setAttestationData([])
+          setReportV2(null)
         }
       } catch (error) {
         console.warn('Error fetching attestation data:', error)
         setError('Error loading attestation data')
         setAttestationData([])
+        setReportV2(null)
       } finally {
         setLoading(false)
       }
@@ -68,7 +73,10 @@ export function AttestationDataProvider({
   }
 
   // Show loading state
-  if (loading || !attestationData || attestationData.length === 0) {
+  if (
+    loading ||
+    (!reportV2 && (!attestationData || attestationData.length === 0))
+  ) {
     return (
       <div className="flex h-screen flex-1 items-center justify-center">
         <div className="text-center">
@@ -83,6 +91,7 @@ export function AttestationDataProvider({
   return (
     <ContextProvider
       attestationData={attestationData}
+      reportV2={reportV2}
       loading={loading}
       error={error}
       appProfile={app?.profile ?? null}

@@ -1,12 +1,21 @@
 'use client'
 
+import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
+
 import {type Data, safeParseData} from '@/data/schema'
+import {ClientTrustReportSnapshotV2Schema} from '@/lib/dstack/report-v2-schema'
 
 interface ReportResponse {
   completedAt?: string
   dataObjects?: unknown[]
+  v2?: unknown
   errors?: unknown[]
   success?: boolean
+}
+
+export interface ParsedAppReport {
+  dataObjects: Data
+  v2: TrustReportSnapshotV2 | null
 }
 
 /**
@@ -16,7 +25,7 @@ interface ReportResponse {
 export async function fetchAppReportClient(
   appId: string,
   taskId?: string,
-): Promise<Data | null> {
+): Promise<ParsedAppReport | null> {
   try {
     const query = taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''
     const response = await fetch(
@@ -41,7 +50,15 @@ export async function fetchAppReportClient(
       return null
     }
 
-    return safeParseData(rawData.dataObjects)
+    const dataObjects = safeParseData(rawData.dataObjects) ?? []
+    const parsedV2 = rawData.v2
+      ? ClientTrustReportSnapshotV2Schema.safeParse(rawData.v2)
+      : null
+
+    return {
+      dataObjects,
+      v2: parsedV2?.success ? parsedV2.data : null,
+    }
   } catch (error) {
     console.warn('Error fetching report:', error)
     return null
