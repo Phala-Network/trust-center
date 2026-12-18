@@ -1,10 +1,12 @@
 import {drizzle} from 'drizzle-orm/postgres-js'
 
-let db: ReturnType<typeof drizzle> | undefined
+const dbPool = new Map<string, ReturnType<typeof drizzle>>()
 
 export function createDbConnection(databaseUrl: string) {
+  let db = dbPool.get(databaseUrl)
   if (!db) {
     db = drizzle(databaseUrl, {casing: 'snake_case'})
+    dbPool.set(databaseUrl, db)
   }
   return db
 }

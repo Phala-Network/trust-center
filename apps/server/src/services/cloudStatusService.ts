@@ -4,25 +4,13 @@ import {
   createDbConnection,
   desc,
   eq,
-  profilesTable,
   verificationTasksTable,
 } from '@phala/trust-center-db'
 
-// Mirrors apps/webapp/src/lib/db.ts isHiddenApp. Unlisted apps are hidden
-// unconditionally; deleted apps are hidden once their profile is gone (a
-// stopped CVM is also absent from the upstream stats), except the whitelisted
-// pair, which must stay accessible even once deleted.
-const WHITELISTED_APP_IDS = [
-  '22b30e8e1b01d732e7dae67d7b0c2dfd67dfeb53',
-  '88b5c6a7c5f2975e5851f311fba51dc995c0736f',
-]
-
-const isHiddenApp = (
-  app: {id: string; deleted: boolean; isPublic: boolean},
-  hasAppProfile: boolean,
-) =>
-  !app.isPublic ||
-  (app.deleted && !hasAppProfile && !WHITELISTED_APP_IDS.includes(app.id))
+const isHiddenApp = (app: {
+  deleted: boolean
+  isPublic: boolean
+}) => !app.isPublic || app.deleted
 
 export interface CloudAppStatus {
   // We know this app at all (apps row exists, or a task row exists)
@@ -56,21 +44,11 @@ export function createCloudStatusService(
     const [appResult, completed, latest] = await Promise.all([
       db
         .select({
-          app: {
-            id: appsTable.id,
-            isPublic: appsTable.isPublic,
-            deleted: appsTable.deleted,
-          },
-          appProfileId: profilesTable.id,
+          id: appsTable.id,
+          isPublic: appsTable.isPublic,
+          deleted: appsTable.deleted,
         })
         .from(appsTable)
-        .leftJoin(
-          profilesTable,
-          and(
-            eq(profilesTable.entityType, 'app'),
-            eq(profilesTable.entityId, appsTable.profileId),
-          ),
-        )
         .where(eq(appsTable.id, appId))
         .limit(1),
       db
@@ -109,9 +87,9 @@ export function createCloudStatusService(
 
     return {
       present: Boolean(app) || Boolean(latestTask),
-      listed: app?.app.isPublic ?? false,
-      deleted: app?.app.deleted ?? false,
-      hidden: app ? isHiddenApp(app.app, app.appProfileId !== null) : false,
+      listed: app?.isPublic ?? false,
+      deleted: app?.deleted ?? false,
+      hidden: app ? isHiddenApp(app) : true,
       hasCompletedTask: Boolean(completed[0]),
       lastIndexedAt: completed[0]?.finishedAt?.toISOString() ?? null,
       latestTask,

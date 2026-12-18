@@ -17,7 +17,7 @@ import {
   buildExplorerAddressUrl,
   getChainInfo,
 } from '@/lib/chain-explorer'
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 
 const CopyHashButton: React.FC<{value: string}> = ({value}) => {
   const [copied, setCopied] = useState(false)
@@ -120,11 +120,9 @@ export const ReportHeader: React.FC<{
   // Use customDomain if available, otherwise fallback to domain
   const displayDomain = app.profile?.customDomain || app.domain
 
-  // Get avatar URL from profile (priority: app → workspace → user)
+  // Get avatar URL from profile (priority: app → workspace)
   const avatarUrl =
-    app.profile?.fullAvatarUrl ||
-    app.workspaceProfile?.fullAvatarUrl ||
-    app.userProfile?.fullAvatarUrl
+    app.profile?.fullAvatarUrl || app.workspaceProfile?.fullAvatarUrl
 
   return (
     <div className="overflow-hidden rounded-[4px] border border-border bg-card">

@@ -5,7 +5,7 @@ import {HydrateProvider} from '@/components/hydrate-provider'
 import CompactReportWidget, {
   type CompactReportWidgetConfig,
 } from '@/components/visualization/compact-report-widget'
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 
 interface WidgetClientProps {
   app: AppWithTask

@@ -2,7 +2,7 @@
 
 import {useHydrateAtoms} from 'jotai/utils'
 
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 import {appIdAtom, appWithTaskAtom, taskIdAtom} from '@/stores/app'
 
 interface HydrateProviderProps {

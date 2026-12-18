@@ -9,7 +9,7 @@ import {AppLogo} from '@/components/app-logo'
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
 import {Badge} from '@/components/ui/badge'
 import {getAppBadges} from '@/lib/app-badges'
-import {type AppWithTask} from '@/lib/db'
+import {type AppWithTask} from '@/lib/db-types'
 
 const AppCard = memo(function AppCard({app}: {app: AppWithTask}) {
   const badges = getAppBadges(
@@ -26,11 +26,9 @@ const AppCard = memo(function AppCard({app}: {app: AppWithTask}) {
   // Use customDomain if available, otherwise fallback to domain
   const displayDomain = app.profile?.customDomain || app.domain
 
-  // Avatar priority: app → workspace → user
+  // Avatar priority: app → workspace
   const avatarUrl =
-    app.profile?.fullAvatarUrl ||
-    app.workspaceProfile?.fullAvatarUrl ||
-    app.userProfile?.fullAvatarUrl
+    app.profile?.fullAvatarUrl || app.workspaceProfile?.fullAvatarUrl
 
   return (
     <Link

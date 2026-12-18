@@ -32,7 +32,7 @@ export function computeRevivedAppIds(
   return batchIds.filter((id) => deletedSet.has(id))
 }
 
-// Keep these 17 upstream business fields in sync with the conflict update below
+// Keep these upstream business fields in sync with the conflict update below
 // and convertToAppRecord. Timestamps are sync metadata; deleted is a revival.
 const APP_BUSINESS_FIELDS = [
   'profileId',
@@ -54,16 +54,14 @@ const APP_BUSINESS_FIELDS = [
   'customUser',
 ] as const satisfies readonly (keyof AppRecord)[]
 
-// Match INSERT defaults for omitted optional fields: NULL, except isPublic=false.
+// Match INSERT defaults for omitted optional fields: NULL, except booleans.
 function appBusinessValue(
   app: NewAppRecord,
   field: (typeof APP_BUSINESS_FIELDS)[number],
 ) {
-  return app[field] === undefined
-    ? field === 'isPublic'
-      ? false
-      : null
-    : app[field]
+  if (app[field] !== undefined) return app[field]
+  if (field === 'isPublic') return false
+  return null
 }
 
 // App service factory function
@@ -265,11 +263,11 @@ export const createAppService = (
   }
 
   // Upstream deletion IDs are numeric app_id/profileId, not dstack IDs.
-  // Update every matching dstack ID and count only active -> deleted changes.
-  const markAppDeleted = async (
+  // Update every matching dstack ID and return their dstack IDs.
+  const markAppDeletedIds = async (
     profileId: number,
     executor: DbExecutor = db,
-  ): Promise<number> => {
+  ): Promise<string[]> => {
     const deleted = await executor
       .update(appsTable)
       .set({deleted: true, updatedAt: new Date()})
@@ -277,7 +275,90 @@ export const createAppService = (
         and(eq(appsTable.profileId, profileId), eq(appsTable.deleted, false)),
       )
       .returning({id: appsTable.id})
-    return deleted.length
+    return deleted.map((row) => row.id)
+  }
+
+  const markAppDeleted = async (
+    profileId: number,
+    executor: DbExecutor = db,
+  ): Promise<number> => {
+    const ids = await markAppDeletedIds(profileId, executor)
+    return ids.length
+  }
+
+  // Find app IDs that are transitioning from visible to hidden (isPublic: true -> false)
+  // so their tasks and S3 artifacts can be purged.
+  const getHiddenTransitionAppIds = async (
+    appsData: NewAppRecord[],
+    executor: DbExecutor = db,
+  ): Promise<string[]> => {
+    if (appsData.length === 0) return []
+    const deduped = Array.from(
+      new Map(appsData.map((app) => [app.id, app])).values(),
+    )
+    const ids = deduped.map((app) => app.id)
+    const currentRows = await executor
+      .select({
+        id: appsTable.id,
+        isPublic: appsTable.isPublic,
+      })
+      .from(appsTable)
+      .where(inArray(appsTable.id, ids))
+
+    const currentById = new Map(currentRows.map((row) => [row.id, row]))
+    return deduped
+      .filter((app) => {
+        const current = currentById.get(app.id)
+        if (!current) return false
+        const nextIsPublic = app.isPublic ?? false
+        return current.isPublic && !nextIsPublic
+      })
+      .map((app) => app.id)
+  }
+
+  // Purge verification_tasks rows and their S3 objects for unlisted/deleted apps.
+  const purgeAppArtifacts = async (
+    appIds: string[],
+    deleteS3Object?: (key: string) => Promise<void>,
+    executor: DbExecutor = db,
+  ): Promise<{deletedTasks: number; deletedS3Objects: number}> => {
+    const uniqueAppIds = Array.from(new Set(appIds.filter(Boolean)))
+    if (uniqueAppIds.length === 0) {
+      return {deletedTasks: 0, deletedS3Objects: 0}
+    }
+
+    const rows = await executor
+      .select({s3Key: verificationTasksTable.s3Key})
+      .from(verificationTasksTable)
+      .where(inArray(verificationTasksTable.appId, uniqueAppIds))
+
+    const deleted = await executor
+      .delete(verificationTasksTable)
+      .where(inArray(verificationTasksTable.appId, uniqueAppIds))
+      .returning({id: verificationTasksTable.id})
+
+    const s3Keys = Array.from(
+      new Set(
+        rows.map((r) => r.s3Key).filter((key): key is string => Boolean(key)),
+      ),
+    )
+
+    let deletedS3Objects = 0
+    if (deleteS3Object && s3Keys.length > 0) {
+      for (const key of s3Keys) {
+        try {
+          await deleteS3Object(key)
+          deletedS3Objects++
+        } catch (error) {
+          console.warn(
+            `[PURGE] Failed to delete S3 object ${key}:`,
+            error instanceof Error ? error.message : String(error),
+          )
+        }
+      }
+    }
+
+    return {deletedTasks: deleted.length, deletedS3Objects}
   }
 
   // Get all apps, optionally within the caller's full-sync transaction.
@@ -286,7 +367,7 @@ export const createAppService = (
   }
 
   // Get apps that are valid for verification
-  // (have required fields and not deleted)
+  // (have required fields, publicly listed + opted into TCB info, and not deleted)
   const getValidApps = async () => {
     return await db
       .select()
@@ -296,6 +377,7 @@ export const createAppService = (
             AND ${appsTable.contractAddress} != ''
             AND ${appsTable.domain} IS NOT NULL
             AND ${appsTable.domain} != ''
+            AND ${appsTable.isPublic} = true
             AND ${appsTable.deleted} = false`,
       )
   }
@@ -316,6 +398,7 @@ export const createAppService = (
           sql`${appsTable.contractAddress} != ''`,
           sql`${appsTable.domain} IS NOT NULL`,
           sql`${appsTable.domain} != ''`,
+          eq(appsTable.isPublic, true),
           eq(appsTable.deleted, false),
         ),
       )
@@ -368,6 +451,7 @@ export const createAppService = (
           sql`${appsTable.contractAddress} != ''`,
           sql`${appsTable.domain} IS NOT NULL`,
           sql`${appsTable.domain} != ''`,
+          eq(appsTable.isPublic, true),
           eq(appsTable.deleted, false),
           // Include if ANY of these conditions is true:
           or(
@@ -402,6 +486,9 @@ export const createAppService = (
     upsertApp,
     upsertApps,
     markAppDeleted,
+    markAppDeletedIds,
+    getHiddenTransitionAppIds,
+    purgeAppArtifacts,
     getAllApps,
     getValidApps,
     getValidAppsByIds,

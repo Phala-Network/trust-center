@@ -93,25 +93,30 @@ export const ProfileSchema = z.object({
   updatedAt: z.string().nullable(),
 })
 
-// Upstream app data schema (from Metabase) - for validation
+// Upstream app data schema (from Phala Cloud Trust Center API) - for validation
 export const UpstreamAppDataSchema = z.object({
   dstack_app_id: z.string(), // Primary key
   app_id: z.number(), // Profile ID
   app_name: z.string(),
   workspace_id: z.number(),
-  creator_id: z.number(),
+  creator_id: z.number().nullable().optional(),
   chain_id: z.number().nullable(),
   kms_contract_address: z.string().nullable(),
+  kms_slug: z.string().nullable().optional(),
+  policy_chain_id: z.number().nullable().optional(),
+  policy_contract_address: z.string().nullable().optional(),
   contract_address: z.string().nullable(),
   base_image: z.string(),
   tproxy_base_domain: z.string().nullable(),
   gateway_domain_suffix: z.string().nullable(),
   listed: z.boolean(),
-  username: z.string().nullable(),
-  email: z.string().nullable(),
+  flag_public_tcbinfo: z.boolean().optional(),
+  enabled_ssh_access: z.boolean().optional(),
+  username: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
   app_created_at: z.string(),
   vm_created_at: z.string(),
-  docker_compose_file: z.string().nullable(),
+  docker_compose_file: z.string().nullable().optional(),
 })
 export const UpstreamAppDataArraySchema = z.array(UpstreamAppDataSchema)
 

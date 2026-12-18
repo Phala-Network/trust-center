@@ -98,66 +98,17 @@ function isVersionGreaterOrEqual(
 }
 
 // Helper function to determine custom user label based on business rules
-// Returns slugified values to ensure consistency with featured builders
+// Returns slugified values to ensure consistency with featured builders.
+// Never reads PII (username/email) or docker_compose_file.
 function determineUser(app: UpstreamAppData): string | null {
-  const {email, username, app_name, docker_compose_file} = app
+  const {app_name} = app
 
-  // Crossmint -> Name contains crossmint
   if (app_name.toLowerCase().includes('crossmint')) {
     return 'crossmint'
   }
 
-  // Vana -> User == volod@opendatalabs.xyz
-  if (email && email === 'volod@opendatalabs.xyz') {
-    return 'vana'
-  }
-
-  // Rena Labs -> user == Renalabs (with or without trailing space)
-  if (username?.trim() === 'Renalabs') {
-    return 'rena-labs'
-  }
-
-  // Blormy -> User == tint@blorm.xyz
-  if (email && email === 'tint@blorm.xyz') {
-    return 'blormy'
-  }
-
-  // NEAR -> User == robertyan.ai or kaku5555 or robertyan
-  if (
-    username === 'robertyan.ai' ||
-    username === 'kaku5555' ||
-    username === 'robertyan'
-  ) {
-    return 'near'
-  }
-
-  // Sahara -> Name contains sahara
   if (app_name.toLowerCase().includes('sahara')) {
     return 'sahara'
-  }
-
-  // Lit -> User == chris@litprotocol.com
-  if (email && email === 'chris@litprotocol.com') {
-    return 'lit'
-  }
-
-  // Magic Link -> User == infra@magic.link
-  if (email && email === 'infra@magic.link') {
-    return 'magic-link'
-  }
-
-  // Vijil -> User == vele-vijil
-  if (username === 'vele-vijil') {
-    return 'vijil'
-  }
-
-  // Rift -> User == alpinevm
-  if (username === 'alpinevm') {
-    return 'rift'
-  }
-
-  if (docker_compose_file?.includes('primuslabs/attestor-node')) {
-    return 'primus'
   }
 
   return null
@@ -175,11 +126,9 @@ export function convertToAppRecord(app: UpstreamAppData): NewAppRecord {
     gateway_domain_suffix,
     listed,
     workspace_id,
-    creator_id,
     chain_id,
     kms_contract_address,
-    username,
-    email,
+    flag_public_tcbinfo,
   } = app
 
   let contractAddress = ''
@@ -209,16 +158,16 @@ export function convertToAppRecord(app: UpstreamAppData): NewAppRecord {
     domain,
     dstackVersion: base_image,
     workspaceId: workspace_id,
-    creatorId: creator_id,
+    creatorId: 0,
     chainId: chain_id,
     kmsContractAddress: kms_contract_address,
     baseImage: base_image,
     tproxyBaseDomain: tproxy_base_domain,
     gatewayDomainSuffix: gateway_domain_suffix,
-    isPublic: listed,
-    username: username,
-    email: email,
-    customUser: determineUser(app), // Apply business rules to determine custom user label
+    isPublic: Boolean(listed && (flag_public_tcbinfo ?? true)),
+    username: null,
+    email: null,
+    customUser: determineUser(app),
   }
 }
 
@@ -248,14 +197,13 @@ export function convertAppsWithTolerance(
   return appRecords
 }
 
-// Phala Cloud API endpoints
-const PHALA_CLOUD_APP_API =
-  'https://cloud-api.phala.com/api/v1/stats/dstack_app'
-const PHALA_CLOUD_PROFILE_API =
-  'https://cloud-api.phala.com/api/v1/stats/entity_profile'
+// Phala Cloud API base URL
+const DEFAULT_PHALA_CLOUD_API_URL = 'https://cloud-api.phala.com'
 
 export interface SyncServiceConfig {
   phalaCloudApiKey: string
+  phalaCloudApiUrl?: string
+  deleteS3Object?: (key: string) => Promise<void>
 }
 
 export interface SyncService {
@@ -317,10 +265,16 @@ export function createSyncService(
     return json && typeof json === 'object' && 'data' in json ? json.data : json
   }
 
+  const apiBaseUrl = (
+    config.phalaCloudApiUrl ?? DEFAULT_PHALA_CLOUD_API_URL
+  ).replace(/\/$/, '')
+  const appsApiUrl = `${apiBaseUrl}/api/v1/trust-center/apps`
+  const profilesApiUrl = `${apiBaseUrl}/api/v1/trust-center/profiles`
+
   const fetchApps = async (): Promise<UpstreamAppData[]> => {
     console.log('[SYNC] Fetching apps from Phala Cloud API...')
     try {
-      const data = await fetchFromApi(PHALA_CLOUD_APP_API, 'apps')
+      const data = await fetchFromApi(appsApiUrl, 'apps')
       const apps = UpstreamAppDataArraySchema.parse(data)
       console.log(
         `[SYNC] Successfully fetched and validated ${apps.length} apps from Phala Cloud API`,
@@ -339,7 +293,7 @@ export function createSyncService(
   const fetchProfiles = async (): Promise<UpstreamProfileData[]> => {
     console.log('[SYNC] Fetching profiles from Phala Cloud API...')
     try {
-      const data = await fetchFromApi(PHALA_CLOUD_PROFILE_API, 'profiles')
+      const data = await fetchFromApi(profilesApiUrl, 'profiles')
       const profiles = UpstreamProfileDataArraySchema.parse(data)
       console.log(
         `[SYNC] Successfully fetched and validated ${profiles.length} profiles from Phala Cloud API`,
@@ -515,6 +469,8 @@ export function createSyncService(
 
           // Preserve the existing empty-snapshot safeguard: do not delete all apps.
           if (apps.length > 0) {
+            const hiddenTransitionIds =
+              await appService.getHiddenTransitionAppIds(appRecords, tx)
             const result = await appService.upsertApps(appRecords, tx)
             changedCount = result.apps.length
             revivedCount = result.revivedCount
@@ -536,6 +492,18 @@ export function createSyncService(
               )
               .returning({id: appsTable.id})
             deletedCount = deleted.length
+
+            const idsToPurge = [
+              ...hiddenTransitionIds,
+              ...deleted.map((row) => row.id),
+            ]
+            if (idsToPurge.length > 0) {
+              await appService.purgeAppArtifacts(
+                idsToPurge,
+                config.deleteS3Object,
+                tx,
+              )
+            }
           }
 
           await syncEventService.record(

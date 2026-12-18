@@ -237,8 +237,7 @@ export default async function Image({params}: PageProps) {
             {appsData.apps.slice(0, 6).map((app, index) => {
               const appAvatarUrl =
                 app.profile?.fullAvatarUrl ||
-                app.workspaceProfile?.fullAvatarUrl ||
-                app.userProfile?.fullAvatarUrl
+                app.workspaceProfile?.fullAvatarUrl
               const appAvatar = appAvatarUrl?.startsWith('/')
                 ? `https://trust.phala.com${appAvatarUrl}`
                 : appAvatarUrl

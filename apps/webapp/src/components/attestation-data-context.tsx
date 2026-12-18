@@ -9,7 +9,7 @@ import {
 } from 'react'
 
 import type {Data} from '@/data/schema'
-import type {ProfileDisplay} from '@/lib/db'
+import type {ProfileDisplay} from '@/lib/db-types'
 import type {CompactMode, ViewType} from '@/stores/app'
 
 interface AttestationDataContextType {

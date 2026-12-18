@@ -1,7 +1,7 @@
 import {atom} from 'jotai'
 import type {ImperativePanelGroupHandle} from 'react-resizable-panels'
 
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 
 // Storage key for panel layout persistence
 export const PANEL_LAYOUT_STORAGE_KEY = 'panel-layout'

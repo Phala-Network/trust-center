@@ -5,7 +5,7 @@ import {AttestationDataProvider} from '@/components/attestation-data-provider'
 import {HydrateProvider} from '@/components/hydrate-provider'
 import Panels from '@/components/panels'
 import {Button} from '@/components/ui/button'
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 import {PANEL_LAYOUT_STORAGE_KEY} from '@/stores/app'
 
 interface EmbedLayoutProps {
@@ -34,12 +34,12 @@ export default async function EmbedLayout({
   const selectedObjectId = (await searchParams).selected ?? null
 
   // Construct the Trust Center URL using app info
-  const trustCenterUrl = `/app/${app.id}/${app.id}`
+  const trustCenterUrl = `/app/${app.id}/${app.task.id}`
 
   return (
     <HydrateProvider
       appId={app.id ?? undefined}
-      taskId={app.id}
+      taskId={app.task.id}
       task={app}
     >
       <AttestationDataProvider initialSelectedObjectId={selectedObjectId}>

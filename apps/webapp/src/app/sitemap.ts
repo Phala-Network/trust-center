@@ -11,7 +11,7 @@ import type {MetadataRoute} from 'next'
 import {env} from '@/env'
 import {getUsers} from '@/lib/db'
 
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 const db = createDbConnection(env.DATABASE_POSTGRES_URL)
 const baseUrl = 'https://trust.phala.com'
@@ -42,7 +42,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
     .from(appsTable)
     .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
-    .where(and(eq(appsTable.isPublic, true), eq(appsTable.deleted, false)))
+    .where(
+      and(
+        eq(appsTable.isPublic, true),
+        eq(appsTable.deleted, false),
+      ),
+    )
 
   const appPages: MetadataRoute.Sitemap = results.map((app) => ({
     url: `${baseUrl}/app/${app.id}`,

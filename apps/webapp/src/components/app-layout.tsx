@@ -4,7 +4,7 @@ import {AttestationDataProvider} from '@/components/attestation-data-provider'
 import Header from '@/components/header'
 import {HydrateProvider} from '@/components/hydrate-provider'
 import Panels from '@/components/panels'
-import type {AppWithTask} from '@/lib/db'
+import type {AppWithTask} from '@/lib/db-types'
 import {PANEL_LAYOUT_STORAGE_KEY} from '@/stores/app'
 
 interface AppLayoutProps {

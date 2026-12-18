@@ -7,7 +7,7 @@ import {useEffect} from 'react'
 import {useInView} from 'react-intersection-observer'
 
 import {AppFilters} from '@/components/app-filters'
-import type {PaginatedApps} from '@/lib/db'
+import type {PaginatedApps} from '@/lib/db-types'
 import {useApps} from '@/lib/queries'
 import {AppList} from './app-list'
 
