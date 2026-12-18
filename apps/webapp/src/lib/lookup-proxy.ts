@@ -15,8 +15,8 @@ export async function proxyTrustCenterLookup(
   const headers: Record<string, string> = {
     Accept: 'application/json',
   }
-  if (env.TRUST_CENTER_API_TOKEN) {
-    headers.Authorization = `Bearer ${env.TRUST_CENTER_API_TOKEN}`
+  if (env.PHALA_CLOUD_API_KEY) {
+    headers.Authorization = `Bearer ${env.PHALA_CLOUD_API_KEY}`
   }
 
   try {
