@@ -41,7 +41,7 @@ export default async function AppLayout({searchParams, app}: AppLayoutProps) {
           <main className="flex-1 overflow-hidden">
             <ReportWorkspace
               defaultLayout={defaultLayout}
-              enabledSshAccess={app.enabledSshAccess}
+              enabledSshAccess={/-dev/i.test(app.dstackVersion ?? '')}
             />
           </main>
         </div>

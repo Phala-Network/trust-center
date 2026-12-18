@@ -69,7 +69,7 @@ export function buildAuditChecklist(
   const primary = snapshot.instances[0]
   const isDevImage =
     Boolean(options?.enabledSshAccess) ||
-    snapshot.instances.some((inst) => inst.imageVersion.includes('-dev-'))
+    snapshot.instances.some((inst) => /-dev/i.test(inst.imageVersion))
 
   const composeEvent = primary?.eventLog.find((e) => e.event === 'compose-hash')
   const appIdEvent = primary?.eventLog.find((e) => e.event === 'app-id')
