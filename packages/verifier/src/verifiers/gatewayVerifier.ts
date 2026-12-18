@@ -1,7 +1,13 @@
+import {
+  defaultReferenceValuesClient,
+  type GatewayReferenceValues,
+  type ReferenceValuesClient,
+} from '../clients/referenceValuesClient'
 import {GatewayDataObjectGenerator} from '../dataObjects/gatewayDataObjectGenerator'
 import {
   AcmeInfoSchema,
   KeyProviderSchema,
+  safeParseEventLog,
   safeParseQuoteExt,
   TcbInfoSchema,
   VmConfigSchema,
@@ -56,6 +62,8 @@ export class GatewayVerifier extends Verifier implements OwnDomain {
   private cachedAcmeInfo: AcmeInfo | null = null
   /** Base domain for DNS CAA and CT log verification (from app config, not ACME) */
   private baseDomain: string
+  /** Cached public Reference Values client */
+  private readonly referenceValuesClient: ReferenceValuesClient
 
   /**
    * Creates a new Gateway verifier instance.
@@ -65,6 +73,7 @@ export class GatewayVerifier extends Verifier implements OwnDomain {
     systemInfo: SystemInfo,
     collector: DataObjectCollector,
     baseDomain: string,
+    referenceValuesClient: ReferenceValuesClient = defaultReferenceValuesClient,
   ) {
     super(metadata, 'gateway', collector)
 
@@ -85,6 +94,13 @@ export class GatewayVerifier extends Verifier implements OwnDomain {
     this.dataObjectGenerator = new GatewayDataObjectGenerator(metadata)
     this.systemInfo = systemInfo
     this.baseDomain = baseDomain
+    this.referenceValuesClient = referenceValuesClient
+  }
+
+  public async getGatewayReferenceValues(): Promise<GatewayReferenceValues | null> {
+    const slug = this.systemInfo.kms_info.slug
+    if (!slug) return null
+    return this.referenceValuesClient.getGatewayReferenceValues(slug)
   }
 
   /**
@@ -404,6 +420,38 @@ export class GatewayVerifier extends Verifier implements OwnDomain {
           )
         }
       }
+
+      for (const histKey of acmeInfo.quoted_hist_keys ?? []) {
+        if (!histKey.public_key || !histKey.quote) {
+          throw new Error('Invalid quoted_hist_keys entry: missing key or quote')
+        }
+        const parsedHist = safeParseQuoteExt(histKey.quote)
+        if (parsedHist.vm_config) {
+          const histResult = await verifyDstackEvidence({
+            quote: parsedHist.quote,
+            event_log: parsedHist.event_log,
+            vm_config: parsedHist.vm_config,
+          })
+          if (!histResult.is_valid) {
+            throw new Error(
+              histResult.reason || 'Historical ACME key attestation is invalid',
+            )
+          }
+        } else {
+          const quoteResult = await verifyTeeQuote({
+            quote: (parsedHist.quote.startsWith('0x')
+              ? parsedHist.quote
+              : `0x${parsedHist.quote}`) as `0x${string}`,
+            eventlog: safeParseEventLog(parsedHist.event_log),
+          })
+          if (!isUpToDate(quoteResult)) {
+            throw new Error(
+              `Historical ACME key quote status is '${quoteResult.status}'`,
+            )
+          }
+        }
+      }
+
       return keyResult
     } catch (error) {
       return {

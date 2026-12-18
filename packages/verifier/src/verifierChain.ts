@@ -64,6 +64,7 @@ export function createVerifiers(
         appMetadata,
         collector,
         appConfig.phalaCloudApiKey,
+        appConfig.phalaCloudApiUrl,
       ),
     )
   } else {
@@ -81,6 +82,7 @@ export function createVerifiers(
         appMetadata,
         collector,
         appConfig.phalaCloudApiKey,
+        appConfig.phalaCloudApiUrl,
       ),
     )
   }

@@ -29,6 +29,8 @@ export type {
 } from './metadata'
 // Quote types
 export type * from './quote'
+// V2 structured report snapshot
+export * from './reportV2'
 // Data objects types
 export type * from './ui'
 // Utility functions

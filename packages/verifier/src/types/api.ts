@@ -10,6 +10,7 @@ import {z} from 'zod'
 import type {VerificationFlags} from '../config'
 import type {DataObject} from './index'
 import type {AppMetadata} from './metadata'
+import type {TrustReportSnapshotV2} from './reportV2'
 import type {AppId, ContractAddress} from './utils'
 
 /**
@@ -54,6 +55,8 @@ export interface VerificationFailure {
 export interface VerificationResponse {
   /** Generated data objects */
   dataObjects: DataObject[]
+  /** Structured v2 snapshot for Verify + Audit Checklist (A-L) */
+  v2?: TrustReportSnapshotV2
   /** Timestamp when verification completed */
   completedAt: string
   /** Any errors that occurred during verification */
@@ -62,6 +65,29 @@ export interface VerificationResponse {
   failures: VerificationFailure[]
   /** Overall success status */
   success: boolean
+}
+
+export interface TcbEvaluationResponse {
+  app_id?: string
+  status?: string
+  tcb_status?: string
+  advisory_ids?: string[]
+  instances?: Array<Record<string, unknown>>
+  evaluated_at?: string
+  [key: string]: unknown
+}
+
+export interface ContractFactsResponse {
+  app_id?: string
+  chain_id?: number | null
+  contract_address?: string | null
+  policy_chain_id?: number | null
+  policy_contract_address?: string | null
+  current_epoch?: number | null
+  allowed_compose_hashes?: string[]
+  kms_contract_address?: string | null
+  kms_slug?: string | null
+  [key: string]: unknown
 }
 
 /**

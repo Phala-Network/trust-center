@@ -5,11 +5,13 @@
  * configuration and flags, collecting DataObjects and tracking execution metadata.
  */
 
+import {PhalaCloudClient} from './clients/phalaCloudClient'
 import type {PhalaCloudConfig, VerificationFlags} from './config'
 import {DEFAULT_VERIFICATION_FLAGS} from './config'
 import type {
   ObjectRelationship,
   SystemInfo,
+  TrustReportSnapshotV2,
   VerificationError,
   VerificationFailure,
   VerificationResponse,
@@ -89,7 +91,7 @@ export class VerificationService {
       this.errors = result.errors.map((error) => ({message: error}))
       this.failures = result.failures
 
-      return this.buildResponse()
+      return this.buildResponse(appConfig, systemInfo)
     } catch (error) {
       let errorMessage: string
       if (error instanceof Error) {
@@ -174,13 +176,97 @@ export class VerificationService {
   private async getSystemInfo(
     appConfig: PhalaCloudConfig,
   ): Promise<SystemInfo> {
-    return await PhalaCloudVerifier.getSystemInfo(appConfig.appId)
+    const client = new PhalaCloudClient({
+      apiKey: appConfig.phalaCloudApiKey,
+      baseUrl: appConfig.phalaCloudApiUrl,
+    })
+    return await PhalaCloudVerifier.getSystemInfo(appConfig.appId, client)
+  }
+
+  private buildSnapshotV2(
+    appConfig: PhalaCloudConfig,
+    systemInfo: SystemInfo,
+    success: boolean,
+  ): TrustReportSnapshotV2 {
+    const appFailureMessages = this.failures
+      .filter((f) => f.componentId === 'app-main')
+      .map((f) => f.error)
+
+    const instances = systemInfo.instances.map((instance) => ({
+      instanceId: instance.instance_id,
+      tee: instance.tee ?? ('tdx' as const),
+      imageVersion: instance.image_version,
+      quote: instance.quote,
+      sevSnp: instance.sev_snp ?? null,
+      vmConfig: instance.vm_config,
+      eventLog: instance.eventlog,
+      verification: {
+        hardwareValid: success,
+        osValid: success,
+        sourceCodeValid: success,
+        errors: appFailureMessages.length > 0 ? appFailureMessages : undefined,
+      },
+    }))
+
+    return {
+      version: 2,
+      generatedAt: new Date().toISOString(),
+      app: {
+        appId: systemInfo.app_id,
+        domain: appConfig.domain,
+        kmsSlug: systemInfo.kms_info.slug ?? null,
+        chainId: systemInfo.kms_info.chain_id,
+        contractAddress: systemInfo.contract_address,
+        policyChainId: systemInfo.kms_info.policy_chain_id ?? null,
+        policyContractAddress:
+          systemInfo.kms_info.policy_contract_address ?? null,
+        kmsContractAddress: systemInfo.kms_info.contract_address,
+        gatewayAppId: systemInfo.kms_info.gateway_app_id,
+        gatewayBaseDomain: systemInfo.kms_info.gateway_base_domain ?? null,
+      },
+      instances,
+      kms: {
+        version: systemInfo.kms_info.version,
+        slug: systemInfo.kms_info.slug ?? null,
+        contractAddress: systemInfo.kms_info.contract_address,
+        chainId: systemInfo.kms_info.chain_id,
+        policyChainId: systemInfo.kms_info.policy_chain_id ?? null,
+        policyContractAddress:
+          systemInfo.kms_info.policy_contract_address ?? null,
+        gatewayAppId: systemInfo.kms_info.gateway_app_id,
+        gatewayBaseDomain: systemInfo.kms_info.gateway_base_domain ?? null,
+      },
+      gateway: {
+        appId: systemInfo.kms_info.gateway_app_id,
+        url: systemInfo.kms_info.gateway_app_url,
+        baseDomain:
+          systemInfo.kms_info.gateway_base_domain ?? appConfig.domain,
+      },
+      contractFacts: {
+        chainId: systemInfo.kms_info.chain_id,
+        contractAddress: systemInfo.contract_address,
+        policyChainId: systemInfo.kms_info.policy_chain_id ?? null,
+        policyContractAddress:
+          systemInfo.kms_info.policy_contract_address ?? null,
+      },
+      tcbEvaluation: null,
+      summary: {
+        success,
+        totalInstances: instances.length,
+        verifiedInstances: success ? instances.length : 0,
+        failures: [...this.failures],
+        errors: [...this.errors],
+      },
+    }
   }
 
   /**
    * Build the final verification response
    */
-  private buildResponse(): VerificationResponse {
+  private buildResponse(
+    appConfig?: PhalaCloudConfig,
+    systemInfo?: SystemInfo,
+  ): VerificationResponse {
     // Use this instance's collector
     const dataObjects = this.collector.getAllObjects()
 
@@ -193,6 +279,9 @@ export class VerificationService {
 
     return {
       dataObjects: finalDataObjects,
+      ...(appConfig && systemInfo
+        ? {v2: this.buildSnapshotV2(appConfig, systemInfo, success)}
+        : {}),
       completedAt: new Date().toISOString(),
       errors: [...this.errors],
       failures: [...this.failures],

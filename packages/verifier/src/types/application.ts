@@ -216,6 +216,12 @@ export interface KmsInfo {
   contract_address: ContractAddress | null
   /** Chain ID where the contract is deployed, null for legacy versions without governance contracts */
   chain_id: number | null
+  /** KMS slug identifier (e.g. "phala-kms-base") */
+  slug?: string | null
+  /** Chain ID where the split policy contract is deployed */
+  policy_chain_id?: number | null
+  /** Split policy contract address */
+  policy_contract_address?: ContractAddress | null
   /** Version of the KMS software, like "v0.5.3 (git:ca4af023e974427e4153)" */
   version: KmsVersionString
   /** URL endpoint for the KMS service */
@@ -224,8 +230,21 @@ export interface KmsInfo {
   gateway_app_id: AppId | null
   /** URL endpoint for the associated Gateway service */
   gateway_app_url: string
+  /** Base domain for the associated Gateway service */
+  gateway_base_domain?: string | null
   /** KMS type identifier (e.g. "phala"), present in new Cloud API format */
   kms_type?: string
+}
+
+export type TeeType = 'tdx' | 'sev-snp'
+
+export interface SevSnpReport {
+  report?: string
+  cert_chain?: string
+  measurement?: string
+  tcb_status?: string
+  advisory_ids?: string[]
+  [key: string]: unknown
 }
 
 /**
@@ -234,8 +253,12 @@ export interface KmsInfo {
 export interface DstackInstance {
   instance_id?: string
   vm_config?: string
+  /** TEE hardware type */
+  tee?: TeeType
   /** Cryptographic quote from the TEE */
   quote: Quote
+  /** SEV-SNP attestation report material */
+  sev_snp?: SevSnpReport | null
   /** Event log containing measurement data */
   eventlog: EventLog
   /** Version of the DStack OS image, like "dstack[-nvidia][-dev]-0.5.3" */
