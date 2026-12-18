@@ -64,13 +64,6 @@
       "when": 1791930358807,
       "tag": "0008_sync_events",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1797527198429,
-      "tag": "0009_trust_center_opt_in_and_v2_reports",
-      "breakpoints": true
     }
   ]
 }

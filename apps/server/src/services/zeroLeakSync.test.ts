@@ -40,8 +40,8 @@ describe('zero-leak sync & purge unit tests', () => {
     expect(parsed.enabled_ssh_access).toBe(false)
   })
 
-  test('convertToAppRecord strips PII/compose, maps KMS/policy/opt-in fields', () => {
-    const record = convertToAppRecord({
+  test('convertToAppRecord strips PII/compose and folds flag_public_tcbinfo into isPublic', () => {
+    const hiddenRecord = convertToAppRecord({
       dstack_app_id: 'abcd1234',
       app_id: 100,
       app_name: 'Test App',
@@ -66,15 +66,29 @@ describe('zero-leak sync & purge unit tests', () => {
       docker_compose_file: 'image: primuslabs/attestor-node',
     })
 
-    expect(record.username).toBeNull()
-    expect(record.email).toBeNull()
-    expect(record.creatorId).toBe(0)
-    expect(record.customUser).toBeNull()
-    expect(record.kmsSlug).toBe('prod-kms')
-    expect(record.policyChainId).toBe(8453)
-    expect(record.policyContractAddress).toBe('0xpolicy')
-    expect(record.flagPublicTcbinfo).toBe(false)
-    expect(record.enabledSshAccess).toBe(true)
+    expect(hiddenRecord.username).toBeNull()
+    expect(hiddenRecord.email).toBeNull()
+    expect(hiddenRecord.creatorId).toBe(0)
+    expect(hiddenRecord.customUser).toBeNull()
+    expect(hiddenRecord.isPublic).toBe(false)
+
+    const publicRecord = convertToAppRecord({
+      dstack_app_id: 'abcd1234',
+      app_id: 100,
+      app_name: 'Test App',
+      workspace_id: 9,
+      chain_id: 8453,
+      kms_contract_address: '0xkms',
+      contract_address: null,
+      base_image: 'dstack-0.5.4',
+      tproxy_base_domain: null,
+      gateway_domain_suffix: 'prod7.phala.network',
+      listed: true,
+      flag_public_tcbinfo: true,
+      app_created_at: '2026-01-01T00:00:00Z',
+      vm_created_at: '2026-01-01T00:00:00Z',
+    })
+    expect(publicRecord.isPublic).toBe(true)
   })
 
   test('syncService fetches /api/v1/trust-center/apps and /profiles with Bearer token', async () => {

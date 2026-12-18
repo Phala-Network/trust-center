@@ -128,11 +128,7 @@ export function convertToAppRecord(app: UpstreamAppData): NewAppRecord {
     workspace_id,
     chain_id,
     kms_contract_address,
-    kms_slug,
-    policy_chain_id,
-    policy_contract_address,
     flag_public_tcbinfo,
-    enabled_ssh_access,
   } = app
 
   let contractAddress = ''
@@ -165,15 +161,10 @@ export function convertToAppRecord(app: UpstreamAppData): NewAppRecord {
     creatorId: 0,
     chainId: chain_id,
     kmsContractAddress: kms_contract_address,
-    kmsSlug: kms_slug ?? null,
-    policyChainId: policy_chain_id ?? null,
-    policyContractAddress: policy_contract_address ?? null,
     baseImage: base_image,
     tproxyBaseDomain: tproxy_base_domain,
     gatewayDomainSuffix: gateway_domain_suffix,
-    isPublic: listed,
-    flagPublicTcbinfo: flag_public_tcbinfo ?? true,
-    enabledSshAccess: enabled_ssh_access ?? false,
+    isPublic: Boolean(listed && (flag_public_tcbinfo ?? true)),
     username: null,
     email: null,
     customUser: determineUser(app),

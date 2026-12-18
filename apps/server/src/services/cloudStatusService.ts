@@ -10,8 +10,7 @@ import {
 const isHiddenApp = (app: {
   deleted: boolean
   isPublic: boolean
-  flagPublicTcbinfo: boolean
-}) => !app.isPublic || !app.flagPublicTcbinfo || app.deleted
+}) => !app.isPublic || app.deleted
 
 export interface CloudAppStatus {
   // We know this app at all (apps row exists, or a task row exists)
@@ -47,7 +46,6 @@ export function createCloudStatusService(
         .select({
           id: appsTable.id,
           isPublic: appsTable.isPublic,
-          flagPublicTcbinfo: appsTable.flagPublicTcbinfo,
           deleted: appsTable.deleted,
         })
         .from(appsTable)

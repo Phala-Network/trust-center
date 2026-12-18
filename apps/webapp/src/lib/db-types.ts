@@ -25,10 +25,6 @@ export interface App {
   dstackVersion: string | null
   chainId: number | null
   kmsContractAddress: string | null
-  kmsSlug?: string | null
-  policyChainId?: number | null
-  policyContractAddress?: string | null
-  enabledSshAccess?: boolean
   isPublic: boolean
   deleted: boolean
   customUser: string | null
@@ -53,7 +49,6 @@ export interface TaskWithCounts {
   status: string
   dataObjects: string[] | null
   dataObjectsCount?: number
-  reportVersion: number
   createdAt: string
   startedAt: string | null
   finishedAt: string | null

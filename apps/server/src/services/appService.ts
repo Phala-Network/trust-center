@@ -45,15 +45,10 @@ const APP_BUSINESS_FIELDS = [
   'creatorId',
   'chainId',
   'kmsContractAddress',
-  'kmsSlug',
-  'policyChainId',
-  'policyContractAddress',
   'baseImage',
   'tproxyBaseDomain',
   'gatewayDomainSuffix',
   'isPublic',
-  'flagPublicTcbinfo',
-  'enabledSshAccess',
   'username',
   'email',
   'customUser',
@@ -65,8 +60,7 @@ function appBusinessValue(
   field: (typeof APP_BUSINESS_FIELDS)[number],
 ) {
   if (app[field] !== undefined) return app[field]
-  if (field === 'isPublic' || field === 'enabledSshAccess') return false
-  if (field === 'flagPublicTcbinfo') return true
+  if (field === 'isPublic') return false
   return null
 }
 
@@ -222,15 +216,10 @@ export const createAppService = (
                   creatorId: sql`EXCLUDED.creator_id`,
                   chainId: sql`EXCLUDED.chain_id`,
                   kmsContractAddress: sql`EXCLUDED.kms_contract_address`,
-                  kmsSlug: sql`EXCLUDED.kms_slug`,
-                  policyChainId: sql`EXCLUDED.policy_chain_id`,
-                  policyContractAddress: sql`EXCLUDED.policy_contract_address`,
                   baseImage: sql`EXCLUDED.base_image`,
                   tproxyBaseDomain: sql`EXCLUDED.tproxy_base_domain`,
                   gatewayDomainSuffix: sql`EXCLUDED.gateway_domain_suffix`,
                   isPublic: sql`EXCLUDED.is_public`,
-                  flagPublicTcbinfo: sql`EXCLUDED.flag_public_tcbinfo`,
-                  enabledSshAccess: sql`EXCLUDED.enabled_ssh_access`,
                   username: sql`EXCLUDED.username`,
                   email: sql`EXCLUDED.email`,
                   customUser: sql`EXCLUDED.custom_user`,
@@ -297,8 +286,8 @@ export const createAppService = (
     return ids.length
   }
 
-  // Find app IDs that are transitioning from visible to hidden (isPublic: true -> false
-  // or flagPublicTcbinfo: true -> false) so their tasks and S3 artifacts can be purged.
+  // Find app IDs that are transitioning from visible to hidden (isPublic: true -> false)
+  // so their tasks and S3 artifacts can be purged.
   const getHiddenTransitionAppIds = async (
     appsData: NewAppRecord[],
     executor: DbExecutor = db,
@@ -312,7 +301,6 @@ export const createAppService = (
       .select({
         id: appsTable.id,
         isPublic: appsTable.isPublic,
-        flagPublicTcbinfo: appsTable.flagPublicTcbinfo,
       })
       .from(appsTable)
       .where(inArray(appsTable.id, ids))
@@ -323,11 +311,7 @@ export const createAppService = (
         const current = currentById.get(app.id)
         if (!current) return false
         const nextIsPublic = app.isPublic ?? false
-        const nextFlagPublicTcbinfo = app.flagPublicTcbinfo ?? true
-        return (
-          (current.isPublic && !nextIsPublic) ||
-          (current.flagPublicTcbinfo && !nextFlagPublicTcbinfo)
-        )
+        return current.isPublic && !nextIsPublic
       })
       .map((app) => app.id)
   }
@@ -394,7 +378,6 @@ export const createAppService = (
             AND ${appsTable.domain} IS NOT NULL
             AND ${appsTable.domain} != ''
             AND ${appsTable.isPublic} = true
-            AND ${appsTable.flagPublicTcbinfo} = true
             AND ${appsTable.deleted} = false`,
       )
   }
@@ -416,7 +399,6 @@ export const createAppService = (
           sql`${appsTable.domain} IS NOT NULL`,
           sql`${appsTable.domain} != ''`,
           eq(appsTable.isPublic, true),
-          eq(appsTable.flagPublicTcbinfo, true),
           eq(appsTable.deleted, false),
         ),
       )
@@ -470,7 +452,6 @@ export const createAppService = (
           sql`${appsTable.domain} IS NOT NULL`,
           sql`${appsTable.domain} != ''`,
           eq(appsTable.isPublic, true),
-          eq(appsTable.flagPublicTcbinfo, true),
           eq(appsTable.deleted, false),
           // Include if ANY of these conditions is true:
           or(

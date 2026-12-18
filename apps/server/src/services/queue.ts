@@ -121,9 +121,9 @@ export const createQueueService = (
             throw new Error(`App not found with ID: ${appId}`)
           }
 
-          if (!app.isPublic || !app.flagPublicTcbinfo || app.deleted) {
+          if (!app.isPublic || app.deleted) {
             throw new UnrecoverableError(
-              `App ${appId} is not eligible for public verification (isPublic=${app.isPublic}, flagPublicTcbinfo=${app.flagPublicTcbinfo}, deleted=${app.deleted})`,
+              `App ${appId} is not eligible for public verification (isPublic=${app.isPublic}, deleted=${app.deleted})`,
             )
           }
 

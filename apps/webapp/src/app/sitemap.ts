@@ -45,7 +45,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .where(
       and(
         eq(appsTable.isPublic, true),
-        eq(appsTable.flagPublicTcbinfo, true),
         eq(appsTable.deleted, false),
       ),
     )

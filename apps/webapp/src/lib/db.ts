@@ -60,8 +60,7 @@ const AVATAR_BASE_URL = 'https://cloud-r2.phala.com'
 const isHiddenApp = (app: {
   deleted: boolean
   isPublic: boolean
-  flagPublicTcbinfo: boolean
-}) => !app.isPublic || !app.flagPublicTcbinfo || app.deleted
+}) => !app.isPublic || app.deleted
 
 const appProfileTable = alias(profilesTable, 'app_profile')
 const workspaceProfileTable = alias(profilesTable, 'workspace_profile')
@@ -147,10 +146,6 @@ function resultToAppWithTask(result: {
     dstackVersion: appData.dstackVersion,
     chainId: appData.chainId ?? null,
     kmsContractAddress: appData.kmsContractAddress ?? null,
-    kmsSlug: appData.kmsSlug ?? null,
-    policyChainId: appData.policyChainId ?? null,
-    policyContractAddress: appData.policyContractAddress ?? null,
-    enabledSshAccess: appData.enabledSshAccess ?? false,
     isPublic: appData.isPublic,
     deleted: appData.deleted,
     customUser: appData.customUser,
@@ -180,7 +175,6 @@ function resultToAppWithTask(result: {
     dataObjects: Array.isArray(taskData.dataObjects)
       ? (taskData.dataObjects as string[])
       : null,
-    reportVersion: taskData.reportVersion ?? 1,
     isPublic: appData.isPublic,
   }
 
@@ -199,7 +193,6 @@ export async function getApps(params?: {
 }): Promise<PaginatedApps> {
   const appConditions = [
     eq(appsTable.isPublic, true),
-    eq(appsTable.flagPublicTcbinfo, true),
     eq(appsTable.deleted, false),
   ]
 
@@ -385,7 +378,6 @@ export async function getDstackVersions(params?: {
 
   const conditions = [
     eq(appsTable.isPublic, true),
-    eq(appsTable.flagPublicTcbinfo, true),
     eq(appsTable.deleted, false),
     sql`${appsTable.dstackVersion} IS NOT NULL`,
   ]
@@ -463,7 +455,6 @@ export async function getUsers(): Promise<FeaturedUserCount[]> {
           .where(
             and(
               eq(appsTable.isPublic, true),
-              eq(appsTable.flagPublicTcbinfo, true),
               eq(appsTable.deleted, false),
               sql`${appsTable.customUser} IN (${sql.join(
                 staticBuilderSlugs.map((slug) => sql`${slug}`),
@@ -487,7 +478,6 @@ export async function getUsers(): Promise<FeaturedUserCount[]> {
           .where(
             and(
               eq(appsTable.isPublic, true),
-              eq(appsTable.flagPublicTcbinfo, true),
               eq(appsTable.deleted, false),
               sql`${appsTable.workspaceId} IN (${sql.join(
                 workspaceBuilderIds.map((id) => sql`${id}`),
@@ -756,7 +746,6 @@ export async function isHiddenAppId(appId: string): Promise<boolean> {
     .select({
       deleted: appsTable.deleted,
       isPublic: appsTable.isPublic,
-      flagPublicTcbinfo: appsTable.flagPublicTcbinfo,
     })
     .from(appsTable)
     .where(eq(appsTable.id, appId))
@@ -767,7 +756,7 @@ export async function isHiddenAppId(appId: string): Promise<boolean> {
 export async function getPrivateReportLocation(
   appId: string,
   taskId?: string,
-): Promise<{s3Key: string; taskId: string; reportVersion: number} | null> {
+): Promise<{s3Key: string; taskId: string} | null> {
   if (await isHiddenAppId(appId)) return null
 
   const conditions = [
@@ -782,7 +771,6 @@ export async function getPrivateReportLocation(
     .select({
       id: verificationTasksTable.id,
       s3Key: verificationTasksTable.s3Key,
-      reportVersion: verificationTasksTable.reportVersion,
     })
     .from(verificationTasksTable)
     .where(and(...conditions))
@@ -793,7 +781,6 @@ export async function getPrivateReportLocation(
   return {
     s3Key: row.s3Key,
     taskId: row.id,
-    reportVersion: row.reportVersion ?? 1,
   }
 }
 
@@ -831,7 +818,6 @@ export async function getLandingStats(): Promise<LandingStats> {
     .where(
       and(
         eq(appsTable.isPublic, true),
-        eq(appsTable.flagPublicTcbinfo, true),
         eq(appsTable.deleted, false),
         eq(verificationTasksTable.status, 'completed'),
       ),
@@ -844,7 +830,6 @@ export async function getLandingStats(): Promise<LandingStats> {
     .where(
       and(
         eq(appsTable.isPublic, true),
-        eq(appsTable.flagPublicTcbinfo, true),
         eq(appsTable.deleted, false),
         eq(verificationTasksTable.status, 'completed'),
       ),
@@ -858,7 +843,6 @@ export async function getLandingStats(): Promise<LandingStats> {
     .where(
       and(
         eq(appsTable.isPublic, true),
-        eq(appsTable.flagPublicTcbinfo, true),
         eq(appsTable.deleted, false),
         sql`${appsTable.dstackVersion} IS NOT NULL`,
       ),
