@@ -1,10 +1,12 @@
 import {dehydrate, HydrationBoundary, QueryClient} from '@tanstack/react-query'
-import {Suspense} from 'react'
-import {getApps, getDstackVersions, getUsers} from '@/lib/db'
-import {HomeClient} from '@/app/_components/home-client'
-import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
-import {PhalaNavbar} from '@/components/navbar'
 import {notFound} from 'next/navigation'
+import {Suspense} from 'react'
+
+import {HomeClient} from '@/app/_components/home-client'
+import {PhalaNavbar} from '@/components/navbar'
+import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
+import {getApps, getDstackVersions, getUsers} from '@/lib/db'
+import {queryKeys} from '@/lib/query-keys'
 
 interface UserPageProps {
   params: Promise<{
@@ -52,7 +54,12 @@ export const generateMetadata = async ({params}: UserPageProps) => {
   }
 }
 
-export default async function UserPage({params, searchParams}: UserPageProps & {searchParams: Promise<{[key: string]: string | string[] | undefined}>}) {
+export default async function UserPage({
+  params,
+  searchParams,
+}: UserPageProps & {
+  searchParams: Promise<{[key: string]: string | string[] | undefined}>
+}) {
   const {username} = await params
   const decodedUsername = decodeURIComponent(username)
 
@@ -68,22 +75,31 @@ export default async function UserPage({params, searchParams}: UserPageProps & {
 
   const queryClient = new QueryClient()
 
-  // Prefetch initial data filtered by username
-  await queryClient.prefetchInfiniteQuery({
-    queryKey: ['apps', {sortBy: 'appName', username: decodedUsername, perPage: 24}],
-    queryFn: () => getApps({sortBy: 'appName', username: decodedUsername, page: 1, perPage: 24}),
-    initialPageParam: 1,
-    pages: 1,
-    getNextPageParam: (lastPage) => {
-      return lastPage.hasMore ? lastPage.page + 1 : undefined
-    },
-  })
-
-  // Prefetch dstack versions filtered by username
-  await queryClient.prefetchQuery({
-    queryKey: ['dstack-versions', {username: decodedUsername}],
-    queryFn: () => getDstackVersions({username: decodedUsername}),
-  })
+  await Promise.all([
+    queryClient.prefetchInfiniteQuery({
+      queryKey: queryKeys.apps({
+        sortBy: 'appName',
+        username: decodedUsername,
+        perPage: 24,
+      }),
+      queryFn: () =>
+        getApps({
+          sortBy: 'appName',
+          username: decodedUsername,
+          page: 1,
+          perPage: 24,
+        }),
+      initialPageParam: 1,
+      pages: 1,
+      getNextPageParam: (lastPage) => {
+        return lastPage.hasMore ? lastPage.page + 1 : undefined
+      },
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.dstackVersions({username: decodedUsername}),
+      queryFn: () => getDstackVersions({username: decodedUsername}),
+    }),
+  ])
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -119,7 +135,9 @@ export default async function UserPage({params, searchParams}: UserPageProps & {
           {/* Apps List with Filters */}
           <div className="space-y-6">
             <div className="space-y-1">
-              <h2 className="text-2xl font-bold tracking-tight">Applications</h2>
+              <h2 className="text-2xl font-bold tracking-tight">
+                Applications
+              </h2>
               <p className="text-sm text-muted-foreground">
                 Verified applications by {profile.displayName}
               </p>

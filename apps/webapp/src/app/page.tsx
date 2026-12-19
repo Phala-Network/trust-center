@@ -6,30 +6,31 @@ import {Hero} from '@/components/hero'
 import {PhalaNavbar} from '@/components/navbar'
 import {UserGalleryStrip} from '@/components/user-gallery'
 import {getApps, getDstackVersions, getUsers} from '@/lib/db'
+import {queryKeys} from '@/lib/query-keys'
 import {HomeClient} from './_components/home-client'
 
 export default async function HomePage() {
   const queryClient = new QueryClient()
 
-  await queryClient.prefetchInfiniteQuery({
-    queryKey: ['apps', {sortBy: 'appName', perPage: 24}],
-    queryFn: () => getApps({sortBy: 'appName', page: 1, perPage: 24}),
-    initialPageParam: 1,
-    pages: 1,
-    getNextPageParam: (lastPage) => {
-      return lastPage.hasMore ? lastPage.page + 1 : undefined
-    },
-  })
-
-  await queryClient.prefetchQuery({
-    queryKey: ['dstack-versions', {}],
-    queryFn: () => getDstackVersions(),
-  })
-
-  await queryClient.prefetchQuery({
-    queryKey: ['users'],
-    queryFn: () => getUsers(),
-  })
+  await Promise.all([
+    queryClient.prefetchInfiniteQuery({
+      queryKey: queryKeys.apps({sortBy: 'appName', perPage: 24}),
+      queryFn: () => getApps({sortBy: 'appName', page: 1, perPage: 24}),
+      initialPageParam: 1,
+      pages: 1,
+      getNextPageParam: (lastPage) => {
+        return lastPage.hasMore ? lastPage.page + 1 : undefined
+      },
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.dstackVersions(),
+      queryFn: () => getDstackVersions(),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.users(),
+      queryFn: () => getUsers(),
+    }),
+  ])
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

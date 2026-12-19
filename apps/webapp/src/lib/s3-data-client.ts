@@ -25,42 +25,37 @@ export interface ParsedAppReport {
 export async function fetchAppReportClient(
   appId: string,
   taskId?: string,
+  signal?: AbortSignal,
 ): Promise<ParsedAppReport | null> {
-  try {
-    const query = taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''
-    const response = await fetch(
-      `/api/app/${encodeURIComponent(appId)}/report${query}`,
-      {
-        method: 'GET',
-        cache: 'no-store',
-      },
+  const query = taskId ? `?taskId=${encodeURIComponent(taskId)}` : ''
+  const response = await fetch(
+    `/api/app/${encodeURIComponent(appId)}/report${query}`,
+    {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+    },
+  )
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch report: ${response.status} ${response.statusText}`,
     )
+  }
 
-    if (!response.ok) {
-      console.warn(
-        `Failed to fetch report: ${response.status} ${response.statusText}`,
-      )
-      return null
-    }
+  const rawData: ReportResponse = await response.json()
 
-    const rawData: ReportResponse = await response.json()
+  if (!rawData.success || !rawData.dataObjects) {
+    throw new Error('Report response indicates failure or missing dataObjects')
+  }
 
-    if (!rawData.success || !rawData.dataObjects) {
-      console.warn('Report response indicates failure or missing dataObjects')
-      return null
-    }
+  const dataObjects = safeParseData(rawData.dataObjects) ?? []
+  const parsedV2 = rawData.v2
+    ? ClientTrustReportSnapshotV2Schema.safeParse(rawData.v2)
+    : null
 
-    const dataObjects = safeParseData(rawData.dataObjects) ?? []
-    const parsedV2 = rawData.v2
-      ? ClientTrustReportSnapshotV2Schema.safeParse(rawData.v2)
-      : null
-
-    return {
-      dataObjects,
-      v2: parsedV2?.success ? parsedV2.data : null,
-    }
-  } catch (error) {
-    console.warn('Error fetching report:', error)
-    return null
+  return {
+    dataObjects,
+    v2: parsedV2?.success ? parsedV2.data : null,
   }
 }

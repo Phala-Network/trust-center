@@ -1,12 +1,13 @@
 'use client'
 
-import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
+import {useQuery} from '@tanstack/react-query'
 import {useAtom} from 'jotai'
-import {useEffect, useState} from 'react'
+import {useMemo} from 'react'
 
 import {AttestationDataProvider as ContextProvider} from '@/components/attestation-data-context'
-import type {Data} from '@/data/schema'
+import {Button} from '@/components/ui/button'
 import {buildVisualizerDataFromV2} from '@/lib/dstack/v2-to-visualizer'
+import {queryKeys} from '@/lib/query-keys'
 import {fetchAppReportClient} from '@/lib/s3-data-client'
 import {appWithTaskAtom} from '@/stores/app'
 
@@ -20,69 +21,55 @@ export function AttestationDataProvider({
   initialSelectedObjectId,
 }: AttestationDataProviderProps) {
   const [app] = useAtom(appWithTaskAtom)
-  const [attestationData, setAttestationData] = useState<Data>([])
-  const [reportV2, setReportV2] = useState<TrustReportSnapshotV2 | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const appId = app?.id ?? ''
+  const taskId = app?.task.id
 
-  useEffect(() => {
-    const fetchAttestationData = async () => {
-      if (!app?.id) {
-        setAttestationData([])
-        setLoading(false)
-        return
-      }
+  const {data, isPending, error, refetch} = useQuery({
+    queryKey: queryKeys.appReport(appId, taskId),
+    queryFn: ({signal}) => fetchAppReportClient(appId, taskId, signal),
+    enabled: Boolean(appId),
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    retry: 1,
+  })
 
-      setLoading(true)
-      setError(null)
+  const attestationData = useMemo(() => {
+    if (!data) return []
+    if (data.dataObjects.length > 0) return data.dataObjects
+    if (data.v2) return buildVisualizerDataFromV2(data.v2, app)
+    return []
+  }, [data, app])
 
-      try {
-        const result = await fetchAppReportClient(app.id, app.task.id)
-        if (result) {
-          const resolvedDataObjects =
-            result.dataObjects.length > 0
-              ? result.dataObjects
-              : result.v2
-                ? buildVisualizerDataFromV2(result.v2, app)
-                : []
-          setAttestationData(resolvedDataObjects)
-          setReportV2(result.v2)
-        } else {
-          setError('Failed to load attestation data')
-          setAttestationData([])
-          setReportV2(null)
-        }
-      } catch (err) {
-        console.warn('Error fetching attestation data:', err)
-        setError('Error loading attestation data')
-        setAttestationData([])
-        setReportV2(null)
-      } finally {
-        setLoading(false)
-      }
-    }
+  const reportV2 = data?.v2 ?? null
+  const errorMessage = error
+    ? error instanceof Error
+      ? error.message
+      : 'Error loading attestation data'
+    : null
 
-    fetchAttestationData()
-  }, [app])
-
-  if (error) {
+  if (errorMessage) {
     return (
       <div className="flex h-screen flex-1 items-center justify-center bg-background p-6">
-        <div className="max-w-md rounded-[4px] border border-border bg-card p-6 text-center">
+        <div className="max-w-md space-y-3 rounded-[4px] border border-border bg-card p-6 text-center">
           <p className="eyebrow text-destructive">Attestation Error</p>
-          <h2 className="mt-2 text-base font-semibold text-foreground">
+          <h2 className="text-base font-semibold text-foreground">
             Error Loading Data
           </h2>
-          <p className="mt-2 text-body-sm text-muted-foreground">{error}</p>
+          <p className="text-body-sm text-muted-foreground">{errorMessage}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="rounded-[4px]"
+          >
+            Retry
+          </Button>
         </div>
       </div>
     )
   }
 
-  if (
-    loading ||
-    (!reportV2 && (!attestationData || attestationData.length === 0))
-  ) {
+  if (isPending || (!reportV2 && attestationData.length === 0)) {
     return (
       <div className="flex h-screen flex-1 items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -102,8 +89,8 @@ export function AttestationDataProvider({
     <ContextProvider
       attestationData={attestationData}
       reportV2={reportV2}
-      loading={loading}
-      error={error}
+      loading={isPending}
+      error={errorMessage}
       appProfile={app?.profile ?? null}
       initialSelectedObjectId={initialSelectedObjectId}
     >
