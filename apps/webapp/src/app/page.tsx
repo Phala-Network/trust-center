@@ -1,4 +1,4 @@
-import {dehydrate, HydrationBoundary, QueryClient} from '@tanstack/react-query'
+import {dehydrate, HydrationBoundary} from '@tanstack/react-query'
 import {Suspense} from 'react'
 
 import Footer from '@/components/footer'
@@ -6,11 +6,12 @@ import {Hero} from '@/components/hero'
 import {PhalaNavbar} from '@/components/navbar'
 import {UserGalleryStrip} from '@/components/user-gallery'
 import {getApps, getDstackVersions, getUsers} from '@/lib/db'
+import {getQueryClient} from '@/lib/get-query-client'
 import {queryKeys} from '@/lib/query-keys'
 import {HomeClient} from './_components/home-client'
 
 export default async function HomePage() {
-  const queryClient = new QueryClient()
+  const queryClient = getQueryClient()
 
   await Promise.all([
     queryClient.prefetchInfiniteQuery({

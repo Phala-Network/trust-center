@@ -40,10 +40,12 @@ export function AppFilters({
   })
 
   const [searchValue, setSearchValue] = useState(keyword)
+  const [syncedKeyword, setSyncedKeyword] = useState(keyword)
 
-  useEffect(() => {
+  if (keyword !== syncedKeyword) {
+    setSyncedKeyword(keyword)
     setSearchValue(keyword)
-  }, [keyword])
+  }
 
   const debouncedSetQuery = useMemo(
     () =>
@@ -57,11 +59,10 @@ export function AppFilters({
     return () => debouncedSetQuery.cancel()
   }, [debouncedSetQuery])
 
-  useEffect(() => {
-    if (searchValue.trim() !== keyword.trim()) {
-      debouncedSetQuery(searchValue)
-    }
-  }, [searchValue, keyword, debouncedSetQuery])
+  const selectedVersionSet = useMemo(
+    () => new Set(selectedVersions),
+    [selectedVersions],
+  )
 
   // Press "/" to focus search input when not typing in another field
   useEffect(() => {
@@ -130,7 +131,15 @@ export function AppFilters({
             value={searchValue}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
-            onChange={(e) => setSearchValue(e.target.value)}
+            onChange={(e) => {
+              const nextValue = e.target.value
+              setSearchValue(nextValue)
+              if (nextValue.trim() !== keyword.trim()) {
+                debouncedSetQuery(nextValue)
+              } else {
+                debouncedSetQuery.cancel()
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 debouncedSetQuery.flush()
@@ -201,7 +210,7 @@ export function AppFilters({
               >
                 <Checkbox
                   id={item.version}
-                  checked={selectedVersions.includes(item.version)}
+                  checked={selectedVersionSet.has(item.version)}
                   onCheckedChange={() => toggleVersion(item.version)}
                   className="data-[state=checked]:border-primary data-[state=checked]:bg-primary"
                 />

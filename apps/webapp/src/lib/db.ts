@@ -828,45 +828,45 @@ export async function getTaskApiInfoById(
 }
 
 export async function getLandingStats(): Promise<LandingStats> {
-  const [appsRow] = await db
-    .select({count: sql<number>`count(distinct ${appsTable.id})`})
-    .from(appsTable)
-    .innerJoin(
-      verificationTasksTable,
-      eq(verificationTasksTable.appId, appsTable.id),
-    )
-    .where(
-      and(
-        eq(appsTable.isPublic, true),
-        eq(appsTable.deleted, false),
-        eq(verificationTasksTable.status, 'completed'),
+  const [[appsRow], [tasksRow], [versionsRow]] = await Promise.all([
+    db
+      .select({count: sql<number>`count(distinct ${appsTable.id})::int`})
+      .from(appsTable)
+      .innerJoin(
+        verificationTasksTable,
+        eq(verificationTasksTable.appId, appsTable.id),
+      )
+      .where(
+        and(
+          eq(appsTable.isPublic, true),
+          eq(appsTable.deleted, false),
+          eq(verificationTasksTable.status, 'completed'),
+        ),
       ),
-    )
-
-  const [tasksRow] = await db
-    .select({count: sql<number>`count(*)`})
-    .from(verificationTasksTable)
-    .innerJoin(appsTable, eq(verificationTasksTable.appId, appsTable.id))
-    .where(
-      and(
-        eq(appsTable.isPublic, true),
-        eq(appsTable.deleted, false),
-        eq(verificationTasksTable.status, 'completed'),
+    db
+      .select({count: sql<number>`count(*)::int`})
+      .from(verificationTasksTable)
+      .innerJoin(appsTable, eq(verificationTasksTable.appId, appsTable.id))
+      .where(
+        and(
+          eq(appsTable.isPublic, true),
+          eq(appsTable.deleted, false),
+          eq(verificationTasksTable.status, 'completed'),
+        ),
       ),
-    )
-
-  const [versionsRow] = await db
-    .select({
-      count: sql<number>`count(distinct ${appsTable.dstackVersion})`,
-    })
-    .from(appsTable)
-    .where(
-      and(
-        eq(appsTable.isPublic, true),
-        eq(appsTable.deleted, false),
-        sql`${appsTable.dstackVersion} IS NOT NULL`,
+    db
+      .select({
+        count: sql<number>`count(distinct ${appsTable.dstackVersion})::int`,
+      })
+      .from(appsTable)
+      .where(
+        and(
+          eq(appsTable.isPublic, true),
+          eq(appsTable.deleted, false),
+          sql`${appsTable.dstackVersion} IS NOT NULL`,
+        ),
       ),
-    )
+  ])
 
   return {
     verifiedApps: Number(appsRow?.count ?? 0),

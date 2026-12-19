@@ -1,4 +1,4 @@
-import {dehydrate, HydrationBoundary, QueryClient} from '@tanstack/react-query'
+import {dehydrate, HydrationBoundary} from '@tanstack/react-query'
 import {notFound} from 'next/navigation'
 import {Suspense} from 'react'
 
@@ -6,6 +6,7 @@ import {HomeClient} from '@/app/_components/home-client'
 import {PhalaNavbar} from '@/components/navbar'
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
 import {getApps, getDstackVersions, getUsers} from '@/lib/db'
+import {getQueryClient} from '@/lib/get-query-client'
 import {queryKeys} from '@/lib/query-keys'
 
 interface UserPageProps {
@@ -73,7 +74,7 @@ export default async function UserPage({
     notFound()
   }
 
-  const queryClient = new QueryClient()
+  const queryClient = getQueryClient()
 
   await Promise.all([
     queryClient.prefetchInfiniteQuery({

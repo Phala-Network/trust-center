@@ -29,6 +29,25 @@ function bytesToHex(bytes: Uint8Array): string {
 /**
  * D1: Browser-side SHA-384 RTMR3 replay using WebCrypto.
  */
+async function extendRtmr3Chain(
+  events: TrustReportInstanceV2['eventLog'],
+  index: number,
+  currentMr: Uint8Array,
+): Promise<Uint8Array> {
+  if (index >= events.length) return currentMr
+  const event = events[index]
+  const rawDigest = hexToBytes(event.digest)
+  const padded = new Uint8Array(48)
+  padded.set(rawDigest.subarray(0, 48), 0)
+
+  const combined = new Uint8Array(96)
+  combined.set(currentMr, 0)
+  combined.set(padded, 48)
+
+  const digestBuffer = await crypto.subtle.digest('SHA-384', combined)
+  return extendRtmr3Chain(events, index + 1, new Uint8Array(digestBuffer))
+}
+
 export async function replayRtmr3(
   eventLog: TrustReportInstanceV2['eventLog'],
   expectedRtmr3?: string | null,
@@ -39,20 +58,7 @@ export async function replayRtmr3(
   eventCount: number
 }> {
   const rtmr3Events = eventLog.filter((e) => e.imr === 3)
-  let mr = new Uint8Array(ZERO_MR)
-
-  for (const event of rtmr3Events) {
-    const rawDigest = hexToBytes(event.digest)
-    const padded = new Uint8Array(48)
-    padded.set(rawDigest.subarray(0, 48), 0)
-
-    const combined = new Uint8Array(96)
-    combined.set(mr, 0)
-    combined.set(padded, 48)
-
-    const digestBuffer = await crypto.subtle.digest('SHA-384', combined)
-    mr = new Uint8Array(digestBuffer)
-  }
+  const mr = await extendRtmr3Chain(rtmr3Events, 0, new Uint8Array(ZERO_MR))
 
   const calculatedRtmr3 = bytesToHex(mr)
   const normalizedExpected = expectedRtmr3

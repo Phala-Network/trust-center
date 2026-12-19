@@ -87,29 +87,45 @@ export function AttestationDataProvider({
     return attestationData.find((o) => o.id === selectedObjectId) ?? null
   }, [selectedObjectId, attestationData])
 
+  const contextValue = useMemo(
+    () => ({
+      attestationData,
+      reportV2,
+      loading,
+      error,
+      appProfile,
+      workspaceMode,
+      setWorkspaceMode,
+      selectedObjectId,
+      setSelectedObjectId,
+      selectedObject,
+      searchTerm,
+      setSearchTerm,
+      showAutocomplete,
+      setShowAutocomplete,
+      compactMode,
+      setCompactMode,
+      panels,
+      setPanels,
+    }),
+    [
+      attestationData,
+      reportV2,
+      loading,
+      error,
+      appProfile,
+      workspaceMode,
+      selectedObjectId,
+      selectedObject,
+      searchTerm,
+      showAutocomplete,
+      compactMode,
+      panels,
+    ],
+  )
+
   return (
-    <AttestationDataContext.Provider
-      value={{
-        attestationData,
-        reportV2,
-        loading,
-        error,
-        appProfile,
-        workspaceMode,
-        setWorkspaceMode,
-        selectedObjectId,
-        setSelectedObjectId,
-        selectedObject,
-        searchTerm,
-        setSearchTerm,
-        showAutocomplete,
-        setShowAutocomplete,
-        compactMode,
-        setCompactMode,
-        panels,
-        setPanels,
-      }}
-    >
+    <AttestationDataContext.Provider value={contextValue}>
       {children}
     </AttestationDataContext.Provider>
   )

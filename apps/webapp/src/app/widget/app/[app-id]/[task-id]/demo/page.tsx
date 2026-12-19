@@ -31,8 +31,8 @@ export default async function WidgetDemoPage({
   params,
   searchParams,
 }: WidgetDemoPageProps) {
-  const {['app-id']: appId, ['task-id']: taskId} = await params
-  const {config: configParam} = await searchParams
+  const [{['app-id']: appId, ['task-id']: taskId}, {config: configParam}] =
+    await Promise.all([params, searchParams])
 
   // Get app with task data from database
   const app = await getTask(appId, taskId)
