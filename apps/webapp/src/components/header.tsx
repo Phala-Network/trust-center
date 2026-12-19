@@ -1,7 +1,14 @@
 'use client'
 
 import {useAtom} from 'jotai'
-import {FileText, Network, Palette, RotateCcw} from 'lucide-react'
+import {
+  FileText,
+  Network,
+  Palette,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+} from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import type React from 'react'
@@ -10,6 +17,7 @@ import {useMemo, useState} from 'react'
 import {useAttestationData} from '@/components/attestation-data-context'
 import {Input} from '@/components/ui/input'
 import {useLayout} from '@/hooks/use-layout'
+import {cn} from '@/lib/utils'
 import {appIdAtom, taskIdAtom} from '@/stores/app'
 import {Button} from './ui/button'
 import WidgetPlaygroundModal from './widget-playground-modal'
@@ -17,6 +25,9 @@ import WidgetPlaygroundModal from './widget-playground-modal'
 export default function Header() {
   const {
     attestationData,
+    reportV2,
+    workspaceMode,
+    setWorkspaceMode,
     searchTerm,
     setSearchTerm,
     showAutocomplete,
@@ -26,46 +37,46 @@ export default function Header() {
     setSelectedObjectId,
   } = useAttestationData()
 
-  // Use the layout hook
   const {isClient, showModeSwitch, showResetButton, resetLayout} = useLayout()
-
-  // Get app and task IDs from atoms
   const [appId] = useAtom(appIdAtom)
   const [taskId] = useAtom(taskIdAtom)
-
-  // Widget playground modal state
   const [showWidgetModal, setShowWidgetModal] = useState(false)
 
-  // Filter objects based on search term
+  const isVisualizerActive = workspaceMode === 'visualizer'
+  const hasVisualizerData = attestationData.length > 0
+
   const filteredObjects = useMemo(() => {
     if (!searchTerm.trim()) return []
     const term = searchTerm.toLowerCase()
     return attestationData
-      .filter((o) => o.name.toLowerCase().includes(term))
-      .slice(0, 10) // Limit to 10 results
+      .filter(
+        (o) =>
+          o.name.toLowerCase().includes(term) ||
+          o.id.toLowerCase().includes(term),
+      )
+      .slice(0, 10)
   }, [searchTerm, attestationData])
 
-  // Handle search input change
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     setSearchTerm(value)
     setShowAutocomplete(value.length > 0)
   }
 
-  // Handle object selection from autocomplete
   const handleObjectSelect = (objectId: string) => {
     setSelectedObjectId(objectId)
     setSearchTerm('')
     setShowAutocomplete(false)
+    if (workspaceMode !== 'visualizer') {
+      setWorkspaceMode('visualizer')
+    }
   }
 
-  // Handle mode switch in compact mode
   const handleModeSwitch = () => {
     const newMode = compactMode === 'report' ? 'nodes' : 'report'
     setCompactMode(newMode)
   }
 
-  // Generate widget URL
   const widgetUrl = useMemo(() => {
     if (!appId) return null
     if (taskId) {
@@ -75,87 +86,200 @@ export default function Header() {
   }, [appId, taskId])
 
   return (
-    <header className="flex items-center gap-6 border-border border-b bg-card px-4 py-2">
-      <Link href="/" className="flex items-center gap-3">
-        <Image src="/logo.svg" alt="Phala" width={72} height={24} />
-        <hr className="h-6 border-r" />
-        <h1 className="font-mono text-[12px] uppercase tracking-[.14em] text-foreground">
-          Trust Center
-        </h1>
-      </Link>
-      <div className="relative max-w-sm flex-1 md:max-w-md">
-        <Input
-          placeholder="Search objects…"
-          value={searchTerm}
-          onChange={handleSearchChange}
-          onFocus={() => setShowAutocomplete(searchTerm.length > 0)}
-          onBlur={() => {
-            // Use requestAnimationFrame to allow click events to process before hiding autocomplete
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                setShowAutocomplete(false)
-              })
-            })
-          }}
-        />
-        {showAutocomplete && filteredObjects.length > 0 && (
-          <div className="absolute top-full right-0 left-0 z-50 mt-1 max-h-60 overflow-auto border border-border bg-popover">
-            {filteredObjects.map((object) => (
-              <button
-                key={object.id}
-                type="button"
-                className="w-full px-3 py-2 text-left text-sm text-popover-foreground hover:bg-muted"
-                onClick={() => handleObjectSelect(object.id)}
-              >
-                {object.name}
-              </button>
-            ))}
+    <header className="v3-chrome border-border border-b bg-card">
+      {/* Main Header Row */}
+      <div className="flex items-center gap-3 px-3 py-2 sm:gap-4 sm:px-4">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <Image
+            src="/logo.svg"
+            alt="Phala"
+            width={72}
+            height={24}
+            className="shrink-0 dark:hidden"
+          />
+          <Image
+            src="/logo_dark.svg"
+            alt="Phala"
+            width={72}
+            height={24}
+            className="hidden shrink-0 dark:block"
+          />
+          <span className="h-5 w-px shrink-0 bg-border" />
+          <span className="eyebrow whitespace-nowrap text-foreground">
+            Trust Center
+          </span>
+        </Link>
+
+        {/* Teehouse v3 Schematic Segmented Switcher (Desktop/Tablet inline) */}
+        {reportV2 && (
+          <div
+            role="tablist"
+            aria-label="Workspace view"
+            className="hidden shrink-0 items-center rounded-[4px] border border-border bg-muted/60 p-[3px] md:inline-flex"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'visualizer'}
+              onClick={() => setWorkspaceMode('visualizer')}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-xs font-medium transition-colors',
+                workspaceMode === 'visualizer'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Network className="size-3.5" />
+              Proof Visualizer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'audit'}
+              onClick={() => setWorkspaceMode('audit')}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[2px] px-2.5 text-xs font-medium transition-colors',
+                workspaceMode === 'audit'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <ShieldCheck className="size-3.5" />
+              Audit Checklist (A–L)
+            </button>
           </div>
         )}
-      </div>
-      <div className="ml-auto flex items-center gap-2">
-        {isClient && widgetUrl && (
-          <Button
-            variant="outline"
-            onClick={() => setShowWidgetModal(true)}
-            title="Customize widget"
-          >
-            <Palette className="size-4" />
-            Widget
-          </Button>
-        )}
-        {isClient && showModeSwitch && (
-          <Button
-            variant="outline"
-            onClick={handleModeSwitch}
-            title={`Switch to ${compactMode === 'report' ? 'nodes' : 'report'} view`}
-          >
-            {compactMode === 'report' ? (
-              <>
-                <Network className="size-4" />
-                Nodes
-              </>
-            ) : (
-              <>
-                <FileText className="size-4" />
-                Report
-              </>
+
+        {/* Object Search (desktop, when Visualizer is active) */}
+        {isVisualizerActive && hasVisualizerData && (
+          <div className="relative hidden min-w-0 max-w-xs flex-1 lg:block xl:max-w-sm">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search proof objects…"
+              value={searchTerm}
+              onChange={handleSearchChange}
+              onFocus={() => setShowAutocomplete(searchTerm.length > 0)}
+              onBlur={() => {
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => {
+                    setShowAutocomplete(false)
+                  })
+                })
+              }}
+              className="h-8 pl-8 text-xs"
+            />
+            {showAutocomplete && filteredObjects.length > 0 && (
+              <div className="absolute top-full right-0 left-0 z-50 mt-1 max-h-60 overflow-auto rounded-[4px] border border-border bg-popover shadow-md">
+                {filteredObjects.map((object) => (
+                  <button
+                    key={object.id}
+                    type="button"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-popover-foreground transition-colors hover:bg-muted"
+                    onClick={() => handleObjectSelect(object.id)}
+                  >
+                    <span className="font-medium">{object.name}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {object.id}
+                    </span>
+                  </button>
+                ))}
+              </div>
             )}
-          </Button>
+          </div>
         )}
-        {isClient && showResetButton && (
-          <Button
-            onClick={resetLayout}
-            title="Reset layout to default"
-            variant="outline"
-          >
-            <RotateCcw className="size-4" />
-            Reset
-          </Button>
-        )}
+
+        {/* Right Controls */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {isClient && isVisualizerActive && showModeSwitch && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleModeSwitch}
+              title={`Switch to ${compactMode === 'report' ? 'proof graph' : 'trust chain'} view`}
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              {compactMode === 'report' ? (
+                <>
+                  <Network className="size-3.5" />
+                  <span>Graph</span>
+                </>
+              ) : (
+                <>
+                  <FileText className="size-3.5" />
+                  <span>Chain</span>
+                </>
+              )}
+            </Button>
+          )}
+          {isClient && widgetUrl && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowWidgetModal(true)}
+              title="Customize widget"
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              <Palette className="size-3.5" />
+              <span>Widget</span>
+            </Button>
+          )}
+          {isClient && isVisualizerActive && showResetButton && (
+            <Button
+              onClick={resetLayout}
+              title="Reset layout to default"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              <RotateCcw className="size-3.5" />
+              <span className="hidden xl:inline">Reset</span>
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Widget Playground Modal */}
+      {/* Mobile Segmented Switcher Bar (<md) — never wraps, zero collision */}
+      {reportV2 && (
+        <div className="flex items-center border-border border-t bg-muted/30 px-3 py-1.5 md:hidden">
+          <div
+            role="tablist"
+            aria-label="Workspace view"
+            className="grid w-full grid-cols-2 rounded-[4px] border border-border bg-muted/60 p-[3px]"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'visualizer'}
+              onClick={() => setWorkspaceMode('visualizer')}
+              className={cn(
+                'inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 text-xs font-medium transition-colors',
+                workspaceMode === 'visualizer'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Network className="size-3.5" />
+              Proof Visualizer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceMode === 'audit'}
+              onClick={() => setWorkspaceMode('audit')}
+              className={cn(
+                'inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 text-xs font-medium transition-colors',
+                workspaceMode === 'audit'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <ShieldCheck className="size-3.5" />
+              Audit (A–L)
+            </button>
+          </div>
+        </div>
+      )}
+
       {widgetUrl && (
         <WidgetPlaygroundModal
           open={showWidgetModal}

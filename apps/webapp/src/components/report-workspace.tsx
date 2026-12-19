@@ -1,7 +1,5 @@
 'use client'
 
-import {useState} from 'react'
-
 import {useAttestationData} from '@/components/attestation-data-context'
 import {VerifyAuditView} from '@/components/dstack/verify-audit-view'
 import Panels from '@/components/panels'
@@ -15,16 +13,16 @@ export function ReportWorkspace({
   defaultLayout,
   enabledSshAccess = false,
 }: ReportWorkspaceProps) {
-  const {reportV2, attestationData} = useAttestationData()
-  const [showLegacyInspector, setShowLegacyInspector] = useState(false)
+  const {reportV2, attestationData, workspaceMode, setWorkspaceMode} =
+    useAttestationData()
 
-  if (reportV2 && !showLegacyInspector) {
+  if (reportV2 && workspaceMode === 'audit') {
     return (
       <VerifyAuditView
         snapshot={reportV2}
         enabledSshAccess={enabledSshAccess}
         hasLegacyData={attestationData.length > 0}
-        onOpenLegacyInspector={() => setShowLegacyInspector(true)}
+        onOpenLegacyInspector={() => setWorkspaceMode('visualizer')}
       />
     )
   }

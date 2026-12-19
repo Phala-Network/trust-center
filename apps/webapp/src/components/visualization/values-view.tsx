@@ -333,7 +333,10 @@ const ValuesView: React.FC = () => {
         </h3>
         <div className="space-y-3">
           {Object.entries(displayObject.fields).map(([key, value]) => {
-            const strValue = String(value)
+            const strValue =
+              typeof value === 'object' && value !== null
+                ? JSON.stringify(value, null, 2)
+                : String(value)
             const valueType = getValueType(value)
             const fieldDescription = getFieldDescription(displayObject.id, key)
 
@@ -443,13 +446,13 @@ const ValuesView: React.FC = () => {
           <h3 className="mb-2 px-3 font-mono text-[11px] uppercase tracking-[.14em] text-muted-foreground">
             Measured By
           </h3>
-          <div className="border-t border-b">
+          <div className="overflow-x-auto border-t border-b">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-muted/60">
-                  <th className="p-1 text-left font-medium">Source</th>
-                  <th className="p-1 text-left font-medium"></th>
-                  <th className="p-1 text-left font-medium">Target</th>
+                  <th className="px-2 py-1.5 text-left font-medium">Source</th>
+                  <th className="px-2 py-1.5 text-left font-medium"></th>
+                  <th className="px-2 py-1.5 text-left font-medium">Target</th>
                 </tr>
               </thead>
               <tbody>
@@ -460,7 +463,7 @@ const ValuesView: React.FC = () => {
                   >
                     {measuredByObjectRowSpans[index] > 0 && (
                       <td
-                        className="p-1 align-middle"
+                        className="px-2 py-1.5 align-middle font-mono [overflow-wrap:anywhere]"
                         rowSpan={measuredByObjectRowSpans[index]}
                       >
                         <button
@@ -476,7 +479,7 @@ const ValuesView: React.FC = () => {
                     )}
                     {measuredByFieldRowSpans[index] > 0 && (
                       <td
-                        className="p-1 align-middle"
+                        className="px-2 py-1.5 align-middle font-mono [overflow-wrap:anywhere]"
                         rowSpan={measuredByFieldRowSpans[index]}
                       >
                         <span>{row.sourceField}</span>
@@ -484,7 +487,7 @@ const ValuesView: React.FC = () => {
                     )}
                     {measuredByTargetRowSpans[index] > 0 && (
                       <td
-                        className="p-1 align-middle"
+                        className="px-2 py-1.5 align-middle font-mono [overflow-wrap:anywhere]"
                         rowSpan={measuredByTargetRowSpans[index]}
                       >
                         <span>{row.targetField}</span>
@@ -504,13 +507,15 @@ const ValuesView: React.FC = () => {
           <h3 className="mb-2 px-3 font-mono text-[11px] uppercase tracking-[.14em] text-muted-foreground">
             Measurements
           </h3>
-          <div className="border-t border-b">
+          <div className="overflow-x-auto border-t border-b">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-muted/60">
-                  <th className="p-1 text-left font-medium">Self Field</th>
-                  <th className="p-1 text-left font-medium">Target</th>
-                  <th className="p-1 text-left font-medium">Field</th>
+                  <th className="px-2 py-1.5 text-left font-medium">
+                    Self Field
+                  </th>
+                  <th className="px-2 py-1.5 text-left font-medium">Target</th>
+                  <th className="px-2 py-1.5 text-left font-medium">Field</th>
                 </tr>
               </thead>
               <tbody>
@@ -519,13 +524,13 @@ const ValuesView: React.FC = () => {
                     key={`measurement-${row.targetObjectId}-${row.sourceField}-${index}`}
                     className="border-t"
                   >
-                    <td className="p-1 align-middle">
+                    <td className="px-2 py-1.5 align-middle font-mono [overflow-wrap:anywhere]">
                       <span>{row.targetField}</span>
                     </td>
 
                     {measurementsObjectRowSpans[index] > 0 && (
                       <td
-                        className="p-1 align-middle"
+                        className="px-2 py-1.5 align-middle font-mono [overflow-wrap:anywhere]"
                         rowSpan={measurementsObjectRowSpans[index]}
                       >
                         <button
@@ -541,7 +546,7 @@ const ValuesView: React.FC = () => {
                     )}
                     {measurementsSourceFieldRowSpans[index] > 0 && (
                       <td
-                        className="p-1 align-middle"
+                        className="px-2 py-1.5 align-middle font-mono [overflow-wrap:anywhere]"
                         rowSpan={measurementsSourceFieldRowSpans[index]}
                       >
                         <span>{row.sourceField}</span>

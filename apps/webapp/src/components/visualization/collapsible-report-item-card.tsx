@@ -6,7 +6,7 @@ import {useEffect, useState} from 'react'
 
 import {useAttestationData} from '@/components/attestation-data-context'
 import type {DataObjectId} from '@/data/schema'
-import {cn} from '@/lib/utils'
+import {cn, copyToClipboard} from '@/lib/utils'
 
 // Helper to get dark mode version of vendor icon
 const getVendorIconSrc = (icon: string) => {
@@ -207,23 +207,17 @@ const CopyableField: React.FC<{
   if (isCode || isJson) {
     return (
       <div className="space-y-1">
-        <p className="block font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-          {label}
-        </p>
-        <div className="relative rounded-[4px] bg-[var(--surface-trust-path)] text-white/85 border border-white/10">
-          <div className="max-h-16 overflow-auto px-2 py-1.5">
-            <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+            {label}
+          </p>
+          <CopyButton value={displayValue} />
+        </div>
+        <div className="rounded-[4px] border border-base-800 bg-base-950 text-base-100">
+          <div className="max-h-24 overflow-auto px-2.5 py-2">
+            <pre className="whitespace-pre-wrap break-all font-mono text-xs">
               {displayValue}
             </pre>
-          </div>
-          {/* Fade overlay at bottom of scroll container */}
-          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-t from-[var(--surface-trust-path)] to-transparent" />
-          {/* Copy button positioned at bottom-right */}
-          <div className="absolute bottom-1 right-1">
-            <CopyButton
-              value={displayValue}
-              className="bg-white/10 border-white/15 text-white/70 hover:bg-white/15 hover:text-white"
-            />
           </div>
         </div>
       </div>
@@ -232,21 +226,21 @@ const CopyableField: React.FC<{
 
   return (
     <div className="space-y-1">
-      <p className="block font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-        {label}
-      </p>
-      <div className="relative rounded-[4px] bg-[var(--surface-trust-path)] text-white/85 px-2 py-1.5 pb-4 border border-white/10">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+          {label}
+        </p>
+        <CopyButton value={displayValue} />
+      </div>
+      <div className="rounded-[4px] border border-base-800 bg-base-950 px-2.5 py-2 text-base-100">
         <p
           className={cn(
-            'text-xs font-mono break-all',
+            'break-all font-mono text-xs',
             truncate && 'line-clamp-4',
           )}
         >
           {truncatedValue}
         </p>
-        <div className="absolute bottom-1.5 right-1.5">
-          <CopyButton value={displayValue} />
-        </div>
       </div>
     </div>
   )
@@ -281,23 +275,17 @@ ${headerLines} \\
 
   return (
     <div className="space-y-1">
-      <p className="block font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-        CURL Request
-      </p>
-      <div className="relative rounded-[4px] bg-[var(--surface-trust-path)] text-white/85 border border-white/10">
-        <div className="max-h-16 overflow-auto px-2 py-1.5">
-          <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+          CURL Request
+        </p>
+        <CopyButton value={curlCommand} />
+      </div>
+      <div className="rounded-[4px] border border-base-800 bg-base-950 text-base-100">
+        <div className="max-h-24 overflow-auto px-2.5 py-2">
+          <pre className="whitespace-pre-wrap break-all font-mono text-xs">
             {curlCommand}
           </pre>
-        </div>
-        {/* Fade overlay at bottom of scroll container */}
-        <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-t from-[var(--surface-trust-path)] to-transparent" />
-        {/* Copy button positioned at bottom-right */}
-        <div className="absolute bottom-1 right-1">
-          <CopyButton
-            value={curlCommand}
-            className="bg-white/10 border-white/15 text-white/70 hover:bg-white/15 hover:text-white"
-          />
         </div>
       </div>
     </div>

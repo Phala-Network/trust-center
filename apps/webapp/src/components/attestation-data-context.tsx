@@ -1,5 +1,6 @@
 'use client'
 
+import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
 import {
   createContext,
   type ReactNode,
@@ -8,11 +9,11 @@ import {
   useState,
 } from 'react'
 
-import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
-
 import type {Data} from '@/data/schema'
 import type {ProfileDisplay} from '@/lib/db-types'
 import type {CompactMode, ViewType} from '@/stores/app'
+
+export type WorkspaceMode = 'visualizer' | 'audit'
 
 interface AttestationDataContextType {
   // Data
@@ -20,12 +21,16 @@ interface AttestationDataContextType {
   reportV2: TrustReportSnapshotV2 | null
   loading: boolean
   error: string | null
-  appProfile: ProfileDisplay | null // App profile for app-main description
+  appProfile: ProfileDisplay | null
+
+  // Workspace view mode (Visualizer vs Audit Checklist A–L)
+  workspaceMode: WorkspaceMode
+  setWorkspaceMode: (mode: WorkspaceMode) => void
 
   // UI State (isolated per report)
   selectedObjectId: string | null
   setSelectedObjectId: (id: string | null) => void
-  selectedObject: Data[0] | null // Computed selected object
+  selectedObject: Data[0] | null
 
   // Search state
   searchTerm: string
@@ -63,16 +68,13 @@ export function AttestationDataProvider({
   appProfile = null,
   initialSelectedObjectId = null,
 }: AttestationDataProviderProps) {
-  // UI State
+  const [workspaceMode, setWorkspaceMode] =
+    useState<WorkspaceMode>('visualizer')
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(
     initialSelectedObjectId,
   )
-
-  // Search state
   const [searchTerm, setSearchTerm] = useState('')
   const [showAutocomplete, setShowAutocomplete] = useState(false)
-
-  // Layout state
   const [compactMode, setCompactMode] = useState<CompactMode>('report')
   const [panels, setPanels] = useState<ViewType[]>([
     'report',
@@ -80,7 +82,6 @@ export function AttestationDataProvider({
     'nodes',
   ])
 
-  // Compute selected object with useMemo for performance
   const selectedObject = useMemo(() => {
     if (!selectedObjectId || !attestationData.length) return null
     return attestationData.find((o) => o.id === selectedObjectId) ?? null
@@ -94,6 +95,8 @@ export function AttestationDataProvider({
         loading,
         error,
         appProfile,
+        workspaceMode,
+        setWorkspaceMode,
         selectedObjectId,
         setSelectedObjectId,
         selectedObject,

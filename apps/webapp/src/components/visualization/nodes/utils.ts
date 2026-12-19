@@ -4,34 +4,30 @@ import {computePositions} from '@/data/positions'
 import type {DataObject} from '@/data/schema'
 import type {HandleConfig, ObjectNodeData} from './types'
 
-// Color constants
+// Phala v3 schematic graph palette
 const COLORS = {
   handle: {
     target: {
-      background: 'white',
-      border: '#bbb',
-      shadow: '0 0 0 1px white',
+      background: '#101310',
+      border: '#aabbff',
+      shadow: '0 0 0 1px rgba(170, 187, 255, 0.35)',
     },
     source: {
-      background: '#8884d8',
+      background: '#c9f654',
     },
   },
   edge: {
-    default: '#bbb',
-    highlighted: '#fbbf24',
+    default: 'rgba(170, 187, 255, 0.45)',
+    highlighted: '#c9f654',
   },
 } as const
 
-// Handle style constants
 const HANDLE_SIZE = 8
-
-// Handle position constants
 const HANDLE_HORIZONTAL_OFFSET = -9
 const HANDLE_TOP_OFFSET = 8
 const HANDLE_OBJECT_HORIZONTAL_OFFSET = -1
 const HANDLE_OBJECT_TOP_OFFSET = 18
 
-// Dynamic handle style generator
 const createHandleStyle = (
   type: 'target' | 'source',
   position: 'left' | 'right',
@@ -66,12 +62,11 @@ export const generateHandleId = (
 ): string => {
   if (itemType === 'object') {
     return `object-${id}-${position}`
-  } else if (item) {
-    return `${itemType}-${id}-${item}-${position}`
-  } else {
-    // Fallback for object type without item
-    return `object-${id}-${position}`
   }
+  if (item) {
+    return `${itemType}-${id}-${item}-${position}`
+  }
+  return `object-${id}-${position}`
 }
 
 export const generateHandleIdFromRef = (
@@ -86,11 +81,11 @@ export const generateHandleIdFromRef = (
 
   if (calcOutputName) {
     return generateHandleId(obj.id, 'output', calcOutputName, position)
-  } else if (fieldName) {
-    return generateHandleId(obj.id, 'field', fieldName, position)
-  } else {
-    return generateHandleId(obj.id, 'object', undefined, position)
   }
+  if (fieldName) {
+    return generateHandleId(obj.id, 'field', fieldName, position)
+  }
+  return generateHandleId(obj.id, 'object', undefined, position)
 }
 
 export const generateHandleIdForEdge = (
@@ -127,7 +122,6 @@ export const calculateHandleShowProps = (
   itemType: 'object' | 'field' | 'output',
   item?: string,
 ) => {
-  // Generate all possible handle ids for this item
   const leftId = generateHandleId(id, itemType, item, 'left')
   const rightId = generateHandleId(id, itemType, item, 'right')
 
@@ -144,22 +138,17 @@ export const calculateHandleShowProps = (
     (edge) => edge.source === id && edge.sourceHandle === `source-${rightId}`,
   )
 
-  const result = {
+  return {
     showTargetLeft,
     showTargetRight,
     showSourceLeft,
     showSourceRight,
   }
-
-  return result
 }
 
-// Unified layout selection function — derives positions from the actual
-// `attestationData` so empty columns/rows don't claim canvas space.
 export const getLayoutPositions = (attestationData: DataObject[]) =>
   computePositions(attestationData)
 
-// Unified position calculation function
 export const calculatePosition = (
   customPos: {x: number; y: number} | undefined,
   initialPos: {x: number; y: number},
@@ -171,14 +160,12 @@ export const calculatePosition = (
   }
 }
 
-// Unified style calculation functions
 export const getEdgeStyle = (isHighlighted: boolean, isDimmed: boolean) => ({
   stroke: isHighlighted ? COLORS.edge.highlighted : COLORS.edge.default,
-  strokeWidth: isHighlighted ? 3 : 2,
-  opacity: isDimmed ? 0.3 : 1,
+  strokeWidth: isHighlighted ? 2.75 : 1.75,
+  opacity: isDimmed ? 0.18 : 1,
 })
 
-// Unified handle configuration generator
 export const createHandleConfigs = (
   id: string,
   options: {
@@ -231,6 +218,5 @@ export const createHandleConfigs = (
     },
   ]
 
-  // Filter out handles that shouldn't be shown
   return allConfigs.filter((config) => config.show)
 }
