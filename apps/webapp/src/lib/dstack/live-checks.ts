@@ -2,6 +2,14 @@ import type {TrustReportInstanceV2} from '@phala/dstack-verifier'
 
 const ZERO_MR = new Uint8Array(48)
 
+export function hasWebCryptoSubtle(): boolean {
+  return (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.subtle !== 'undefined' &&
+    typeof crypto.subtle.digest === 'function'
+  )
+}
+
 function hexToBytes(hex: string): Uint8Array {
   const clean = hex.startsWith('0x') ? hex.slice(2) : hex
   const even = clean.length % 2 === 0 ? clean : `0${clean}`
@@ -54,9 +62,7 @@ export async function replayRtmr3(
   return {
     calculatedRtmr3,
     expectedRtmr3: normalizedExpected,
-    matches: normalizedExpected
-      ? calculatedRtmr3 === normalizedExpected
-      : null,
+    matches: normalizedExpected ? calculatedRtmr3 === normalizedExpected : null,
     eventCount: rtmr3Events.length,
   }
 }
@@ -82,9 +88,7 @@ export async function verifyComposeHashLive(
   return {
     calculatedHash,
     expectedHash: normalizedExpected,
-    matches: normalizedExpected
-      ? calculatedHash === normalizedExpected
-      : null,
+    matches: normalizedExpected ? calculatedHash === normalizedExpected : null,
   }
 }
 

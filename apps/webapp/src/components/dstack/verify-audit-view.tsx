@@ -3,11 +3,13 @@
 import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ClipboardCopy,
   Download,
   ExternalLink,
   Layers,
+  Network,
   Play,
   ShieldCheck,
   Terminal,
@@ -29,12 +31,17 @@ import {
 import {
   checkCtLogLive,
   checkDnsCaaLive,
+  hasWebCryptoSubtle,
   inspectTdxQuoteFlags,
   type LiveBrowserCheckResults,
   replayRtmr3,
   verifyComposeHashLive,
 } from '@/lib/dstack/live-checks'
-import {kmsReferenceUrl, osImageReferenceUrl} from '@/lib/dstack/reference-links'
+import {
+  kmsReferenceUrl,
+  osImageReferenceUrl,
+} from '@/lib/dstack/reference-links'
+import {cn, copyToClipboard} from '@/lib/utils'
 
 interface VerifyAuditViewProps {
   snapshot: TrustReportSnapshotV2
@@ -49,7 +56,7 @@ function StateBadge({state}: {state: AuditItemState}) {
       return (
         <Badge
           variant="outline"
-          className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          className="gap-1 rounded-[4px] border-emerald-500/40 bg-emerald-500/10 font-mono text-[11px] text-emerald-700 dark:text-emerald-400"
         >
           <CheckCircle2 className="h-3 w-3" />
           Passed
@@ -59,7 +66,7 @@ function StateBadge({state}: {state: AuditItemState}) {
       return (
         <Badge
           variant="outline"
-          className="gap-1 border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
+          className="gap-1 rounded-[4px] border-red-500/40 bg-red-500/10 font-mono text-[11px] text-red-700 dark:text-red-400"
         >
           <XCircle className="h-3 w-3" />
           Failed
@@ -69,7 +76,7 @@ function StateBadge({state}: {state: AuditItemState}) {
       return (
         <Badge
           variant="outline"
-          className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+          className="gap-1 rounded-[4px] border-amber-500/40 bg-amber-500/10 font-mono text-[11px] text-amber-700 dark:text-amber-400"
         >
           <AlertTriangle className="h-3 w-3" />
           Review
@@ -77,13 +84,19 @@ function StateBadge({state}: {state: AuditItemState}) {
       )
     case 'na':
       return (
-        <Badge variant="secondary" className="text-muted-foreground">
+        <Badge
+          variant="secondary"
+          className="rounded-[4px] font-mono text-[11px] text-muted-foreground"
+        >
           N/A
         </Badge>
       )
     default:
       return (
-        <Badge variant="outline" className="text-muted-foreground">
+        <Badge
+          variant="outline"
+          className="rounded-[4px] font-mono text-[11px] text-muted-foreground"
+        >
           To Do
         </Badge>
       )
@@ -99,34 +112,45 @@ export function VerifyAuditView({
   const [activeTab, setActiveTab] = useState<'checklist' | 'verify' | 'cli'>(
     'checklist',
   )
+  const [stateFilter, setStateFilter] = useState<'all' | AuditItemState>('all')
   const [liveResults, setLiveResults] = useState<LiveBrowserCheckResults>({})
   const [runningNetworkChecks, setRunningNetworkChecks] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const primary = snapshot.instances[0]
 
-  // Run deterministic browser-side WebCrypto checks automatically on mount
   useEffect(() => {
     let cancelled = false
     const runDeterministic = async () => {
       if (!primary) return
       const b3QuoteFlags =
         primary.tee === 'tdx' ? inspectTdxQuoteFlags(primary.quote) : undefined
-      const d1Rtmr3 =
-        primary.tee === 'tdx'
-          ? await replayRtmr3(
-              primary.eventLog,
-              primary.tcbInfo?.rtmr3 ?? b3QuoteFlags?.rtmr3FromQuote,
-            )
-          : undefined
+      const canUseWebCrypto = hasWebCryptoSubtle()
+
+      let d1Rtmr3: LiveBrowserCheckResults['d1Rtmr3']
+      if (primary.tee === 'tdx' && canUseWebCrypto) {
+        try {
+          d1Rtmr3 = await replayRtmr3(
+            primary.eventLog,
+            primary.tcbInfo?.rtmr3 ?? b3QuoteFlags?.rtmr3FromQuote,
+          )
+        } catch {
+          d1Rtmr3 = undefined
+        }
+      }
 
       const composeJson = primary.tcbInfo?.appCompose
       const composeHash =
         primary.tcbInfo?.composeHash ??
         primary.eventLog.find((e) => e.event === 'compose-hash')?.event_payload
-      const d4aComposeHash = composeJson
-        ? await verifyComposeHashLive(composeJson, composeHash)
-        : undefined
+      let d4aComposeHash: LiveBrowserCheckResults['d4aComposeHash']
+      if (composeJson && canUseWebCrypto) {
+        try {
+          d4aComposeHash = await verifyComposeHashLive(composeJson, composeHash)
+        } catch {
+          d4aComposeHash = undefined
+        }
+      }
 
       if (!cancelled) {
         setLiveResults((prev) => ({
@@ -168,18 +192,26 @@ export function VerifyAuditView({
     [snapshot, liveResults, enabledSshAccess],
   )
 
+  const filteredLayers = useMemo(() => {
+    if (stateFilter === 'all') return layers
+    return layers
+      .map((layer) => ({
+        ...layer,
+        items: layer.items.filter((item) => item.state === stateFilter),
+      }))
+      .filter((layer) => layer.items.length > 0)
+  }, [layers, stateFilter])
+
   const cliCommands = useMemo(
     () => buildVerifyCliCommands(snapshot),
     [snapshot],
   )
 
   const copyText = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
+    const ok = await copyToClipboard(text)
+    if (ok) {
       setCopiedId(id)
       setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000)
-    } catch {
-      // Clipboard unavailable
     }
   }
 
@@ -194,45 +226,107 @@ export function VerifyAuditView({
     URL.revokeObjectURL(url)
   }
 
+  const totalChecks = Math.max(1, summary.total)
+  const verifiedPct = (summary.verified / totalChecks) * 100
+  const warningPct = (summary.warning / totalChecks) * 100
+  const failedPct = (summary.failed / totalChecks) * 100
+
   return (
-    <div className="h-full overflow-y-auto bg-background">
+    <div className="h-full overflow-y-auto overflow-x-hidden bg-background">
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
-        {/* Top Summary Banner */}
-        <div className="rounded-lg border border-border bg-card p-5">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-emerald-500" />
-                <h1 className="text-lg font-semibold">
+        {/* Top Schematic Summary Card */}
+        <div className="relative overflow-hidden rounded-[4px] border border-border bg-card p-4 sm:p-5">
+          {/* Animated top verification progress rail */}
+          <div className="absolute inset-x-0 top-0 flex h-[3px] w-full overflow-hidden bg-muted">
+            <div
+              className="h-full bg-primary transition-all duration-500"
+              style={{width: `${verifiedPct}%`}}
+            />
+            <div
+              className="h-full bg-amber-500 transition-all duration-500"
+              style={{width: `${warningPct}%`}}
+            />
+            <div
+              className="h-full bg-red-500 transition-all duration-500"
+              style={{width: `${failedPct}%`}}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/4 animate-[boot-sweep_2.6s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/70 to-transparent"
+            />
+          </div>
+
+          <div className="flex flex-col justify-between gap-4 pt-1 lg:flex-row lg:items-start">
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="relative flex size-7 shrink-0 items-center justify-center rounded-[4px] border border-emerald-500/30 bg-emerald-500/10">
+                  <span className="absolute inset-0 animate-[approval-ring-ripple_2.8s_cubic-bezier(0.22,1,0.36,1)_infinite] rounded-[4px] border border-primary/60" />
+                  <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                </span>
+                <h1 className="font-display text-2xl leading-tight text-foreground">
                   Verify &amp; Audit Checklist (A–L)
                 </h1>
-                <Badge variant={snapshot.summary.success ? 'default' : 'destructive'}>
+                <Badge
+                  variant={snapshot.summary.success ? 'default' : 'destructive'}
+                  className="rounded-[4px]"
+                >
                   {snapshot.summary.success ? 'Verified' : 'Attention Required'}
                 </Badge>
               </div>
-              <p className="font-mono text-xs text-muted-foreground">
-                App {snapshot.app.appId} · {snapshot.summary.verifiedInstances}/
-                {snapshot.summary.totalInstances} instance(s) verified ·{' '}
-                {snapshot.kms.slug ?? snapshot.kms.version}
-              </p>
+
+              {/* Metadata row — teehouse rule: never silently truncate App ID */}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => copyText('app-id', snapshot.app.appId)}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-[4px] border border-border bg-muted/60 px-2 py-0.5 text-left text-foreground transition-colors hover:border-primary-700 dark:hover:border-primary"
+                  title="Click to copy full App ID"
+                >
+                  <span className="break-all">App {snapshot.app.appId}</span>
+                  {copiedId === 'app-id' ? (
+                    <Check className="size-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <ClipboardCopy className="size-3 shrink-0 text-muted-foreground" />
+                  )}
+                </button>
+                <span className="tabular-nums">
+                  {snapshot.summary.verifiedInstances}/
+                  {snapshot.summary.totalInstances} instance(s) verified
+                </span>
+                <span aria-hidden="true" className="text-border">
+                  |
+                </span>
+                <span>{snapshot.kms.slug ?? snapshot.kms.version}</span>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {hasLegacyData && onOpenLegacyInspector && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenLegacyInspector}
+                  className="gap-1.5 rounded-[4px]"
+                >
+                  <Network className="h-3.5 w-3.5" />
+                  Proof Visualizer
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleRunNetworkChecks}
                 disabled={runningNetworkChecks}
-                className="gap-1.5"
+                className="gap-1.5 rounded-[4px]"
               >
                 <Play className="h-3.5 w-3.5" />
-                {runningNetworkChecks ? 'Checking...' : 'Run CAA & CT Checks'}
+                {runningNetworkChecks ? 'Checking…' : 'Run CAA & CT Checks'}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleDownloadMarkdown}
-                className="gap-1.5"
+                className="gap-1.5 rounded-[4px]"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export MD
@@ -243,57 +337,54 @@ export function VerifyAuditView({
                 onClick={() =>
                   copyText('prompt', exportVerifyPrompt(snapshot, layers))
                 }
-                className="gap-1.5"
+                className="gap-1.5 rounded-[4px]"
               >
-                <ClipboardCopy className="h-3.5 w-3.5" />
+                {copiedId === 'prompt' ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <ClipboardCopy className="h-3.5 w-3.5" />
+                )}
                 {copiedId === 'prompt' ? 'Copied Prompt' : 'Copy AI Prompt'}
               </Button>
-              {hasLegacyData && onOpenLegacyInspector && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onOpenLegacyInspector}
-                >
-                  Raw Evidence
-                </Button>
-              )}
             </div>
           </div>
 
           {/* Metrics Row */}
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-5">
             <div>
-              <div className="text-xs text-muted-foreground">Passed</div>
-              <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
+              <div className="eyebrow text-muted-foreground">Passed</div>
+              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                 {summary.verified}
               </div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">Failed</div>
-              <div className="text-lg font-semibold text-red-600 dark:text-red-400">
+              <div className="eyebrow text-muted-foreground">Failed</div>
+              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-red-700 dark:text-red-400">
                 {summary.failed}
               </div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">Review</div>
-              <div className="text-lg font-semibold text-amber-600 dark:text-amber-400">
+              <div className="eyebrow text-muted-foreground">Review</div>
+              <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                 {summary.warning}
               </div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">To Do</div>
-              <div className="text-lg font-semibold">{summary.todo}</div>
+              <div className="eyebrow text-muted-foreground">To Do</div>
+              <div className="mt-1 font-mono text-xl font-semibold tabular-nums">
+                {summary.todo}
+              </div>
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">
+              <div className="eyebrow text-muted-foreground">
                 Reference Values
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-xs">
+              <div className="mt-1.5 flex items-center gap-3 text-xs">
                 <a
                   href={kmsReferenceUrl(snapshot.kms.slug)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-primary-800 hover:text-primary-950 hover:underline dark:text-primary"
                 >
                   KMS <ExternalLink className="h-3 w-3" />
                 </a>
@@ -302,7 +393,7 @@ export function VerifyAuditView({
                     href={osImageReferenceUrl(primary.imageVersion)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                    className="inline-flex items-center gap-1 font-medium text-primary-800 hover:text-primary-950 hover:underline dark:text-primary"
                   >
                     OS <ExternalLink className="h-3 w-3" />
                   </a>
@@ -312,48 +403,109 @@ export function VerifyAuditView({
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-border pb-2">
-          <Button
-            variant={activeTab === 'checklist' ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveTab('checklist')}
-            className="gap-1.5"
-          >
-            <Layers className="h-4 w-4" />
-            Audit Checklist (A–L)
-          </Button>
-          <Button
-            variant={activeTab === 'verify' ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveTab('verify')}
-            className="gap-1.5"
-          >
-            <ShieldCheck className="h-4 w-4" />
-            Instances ({snapshot.instances.length})
-          </Button>
-          <Button
-            variant={activeTab === 'cli' ? 'default' : 'ghost'}
-            size="sm"
-            onClick={() => setActiveTab('cli')}
-            className="gap-1.5"
-          >
-            <Terminal className="h-4 w-4" />
-            CLI &amp; Reproduction
-          </Button>
+        {/* Teehouse v3 Schematic Single-Line Scrollable Segmented Tabs */}
+        <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-auto">
+            <div
+              role="tablist"
+              aria-label="Audit views"
+              className="grid w-full grid-cols-3 items-center rounded-[4px] border border-border bg-muted/60 p-[3px] sm:inline-flex sm:w-auto"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'checklist'}
+                onClick={() => setActiveTab('checklist')}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 text-xs font-medium transition-colors sm:px-3',
+                  activeTab === 'checklist'
+                    ? 'bg-foreground text-background'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">Checklist</span>
+                <span className="hidden sm:inline">Audit Checklist (A–L)</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'verify'}
+                onClick={() => setActiveTab('verify')}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 text-xs font-medium transition-colors sm:px-3',
+                  activeTab === 'verify'
+                    ? 'bg-foreground text-background'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>Instances ({snapshot.instances.length})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'cli'}
+                onClick={() => setActiveTab('cli')}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] px-2 text-xs font-medium transition-colors sm:px-3',
+                  activeTab === 'cli'
+                    ? 'bg-foreground text-background'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Terminal className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">CLI</span>
+                <span className="hidden sm:inline">CLI &amp; Reproduction</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Checklist status filter chips */}
+          {activeTab === 'checklist' && (
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  ['all', `All (${summary.total})`],
+                  ['verified', `Passed (${summary.verified})`],
+                  ['warning', `Review (${summary.warning})`],
+                  ['todo', `To Do (${summary.todo})`],
+                  ...(summary.failed > 0
+                    ? ([['failed', `Failed (${summary.failed})`]] as const)
+                    : []),
+                ] as Array<readonly ['all' | AuditItemState, string]>
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setStateFilter(key)}
+                  className={cn(
+                    'rounded-[4px] border px-2 py-1 font-mono text-[11px] transition-colors',
+                    stateFilter === key
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Tab Content */}
         {activeTab === 'checklist' && (
           <div className="space-y-4">
-            {layers.map((layer) => (
+            {filteredLayers.map((layer) => (
               <section
                 key={layer.id}
-                className="rounded-lg border border-border bg-card"
+                className="overflow-hidden rounded-[4px] border border-border bg-card"
               >
-                <div className="border-b border-border px-4 py-3">
-                  <h2 className="text-sm font-semibold">{layer.title}</h2>
-                  <p className="text-xs text-muted-foreground">
+                <div className="border-b border-border bg-muted/30 px-4 py-3">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {layer.title}
+                  </h2>
+                  <p className="mt-0.5 text-body-sm text-muted-foreground">
                     {layer.description}
                   </p>
                 </div>
@@ -363,21 +515,21 @@ export function VerifyAuditView({
                       key={item.id}
                       className="flex flex-col justify-between gap-2 px-4 py-3 sm:flex-row sm:items-start"
                     >
-                      <div className="space-y-1">
+                      <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-muted-foreground">
+                          <span className="rounded-[4px] border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
                             {item.id}
                           </span>
-                          <span className="text-sm font-medium">
+                          <span className="text-sm font-medium text-foreground">
                             {item.title}
                           </span>
                           <StateBadge state={item.state} />
                         </div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="break-words text-body-sm text-muted-foreground">
                           {item.summary}
                         </p>
                         {item.evidence && (
-                          <pre className="mt-1 max-w-full overflow-x-auto rounded bg-muted px-2 py-1 font-mono text-[11px]">
+                          <pre className="phala-code-block mt-1.5 w-full max-w-full overflow-x-auto rounded-[4px] border border-base-800 bg-base-950 px-3 py-2 font-mono text-[11px] text-base-100">
                             {item.evidence}
                           </pre>
                         )}
@@ -387,7 +539,7 @@ export function VerifyAuditView({
                           href={item.referenceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline"
+                          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary-800 hover:text-primary-950 hover:underline dark:text-primary"
                         >
                           Reference Values
                           <ExternalLink className="h-3 w-3" />
@@ -406,23 +558,31 @@ export function VerifyAuditView({
             {snapshot.instances.map((inst, idx) => (
               <div
                 key={inst.instanceId || `inst-${idx}`}
-                className="rounded-lg border border-border bg-card p-4"
+                className="overflow-hidden rounded-[4px] border border-border bg-card p-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-semibold">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="break-all font-mono text-sm font-semibold text-foreground">
                         {inst.instanceId || `Instance #${idx + 1}`}
                       </span>
-                      <Badge variant="outline">{inst.tee.toUpperCase()}</Badge>
-                      <Badge variant="secondary">{inst.imageVersion}</Badge>
+                      <Badge variant="outline" className="rounded-[4px]">
+                        {inst.tee.toUpperCase()}
+                      </Badge>
+                      <Badge variant="secondary" className="rounded-[4px]">
+                        {inst.imageVersion}
+                      </Badge>
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="font-mono text-xs tabular-nums text-muted-foreground">
                       Event log entries: {inst.eventLog.length}
+                      {inst.verification.tcbStatus
+                        ? ` · TCB: ${inst.verification.tcbStatus}`
+                        : ''}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
+                      className="rounded-[4px]"
                       variant={
                         inst.verification.hardwareValid
                           ? 'default'
@@ -432,6 +592,7 @@ export function VerifyAuditView({
                       HW: {inst.verification.hardwareValid ? 'OK' : 'FAIL'}
                     </Badge>
                     <Badge
+                      className="rounded-[4px]"
                       variant={
                         inst.verification.osValid ? 'default' : 'destructive'
                       }
@@ -439,6 +600,7 @@ export function VerifyAuditView({
                       OS: {inst.verification.osValid ? 'OK' : 'FAIL'}
                     </Badge>
                     <Badge
+                      className="rounded-[4px]"
                       variant={
                         inst.verification.sourceCodeValid
                           ? 'default'
@@ -459,12 +621,14 @@ export function VerifyAuditView({
             {cliCommands.map((block) => (
               <div
                 key={block.id}
-                className="rounded-lg border border-border bg-card p-4"
+                className="overflow-hidden rounded-[4px] border border-border bg-card p-4"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold">{block.title}</h3>
-                    <p className="text-xs text-muted-foreground">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {block.title}
+                    </h3>
+                    <p className="mt-0.5 text-body-sm text-muted-foreground">
                       {block.description}
                     </p>
                   </div>
@@ -472,14 +636,18 @@ export function VerifyAuditView({
                     variant="outline"
                     size="sm"
                     onClick={() => copyText(block.id, block.command)}
-                    className="gap-1.5"
+                    className="shrink-0 gap-1.5 rounded-[4px]"
                   >
-                    <ClipboardCopy className="h-3.5 w-3.5" />
+                    {copiedId === block.id ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <ClipboardCopy className="h-3.5 w-3.5" />
+                    )}
                     {copiedId === block.id ? 'Copied' : 'Copy'}
                   </Button>
                 </div>
-                <pre className="mt-2 overflow-x-auto rounded bg-muted p-3 font-mono text-xs">
-                  {block.command}
+                <pre className="phala-code-block mt-3 w-full max-w-full overflow-x-auto rounded-[4px] border border-base-800 bg-base-950 px-3.5 py-3 font-mono text-xs text-base-100">
+                  <code>{block.command}</code>
                 </pre>
               </div>
             ))}

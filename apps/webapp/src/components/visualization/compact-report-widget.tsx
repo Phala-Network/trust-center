@@ -176,6 +176,7 @@ const CompactReportWidget: React.FC<{
   app?: AppWithTask
 }> = ({config = {}, app: appProp}) => {
   const [appFromAtom] = useAtom(appWithTaskAtom)
+  const {attestationData, reportV2} = useAttestationData()
   const app = appProp || appFromAtom
 
   if (!app) {
@@ -227,7 +228,9 @@ const CompactReportWidget: React.FC<{
         <div className="pt-4">
           <ReportHeader
             app={app}
-            showAttributes={finalConfig.showAppInfo && finalConfig.showAttributes}
+            showAttributes={
+              finalConfig.showAppInfo && finalConfig.showAttributes
+            }
             showVerificationStatus={true}
             showTrustCenterButton={finalConfig.showTrustCenterButton}
             showAppInfo={finalConfig.showAppInfo}
@@ -238,14 +241,72 @@ const CompactReportWidget: React.FC<{
 
         {/* Add top padding when both branding and app info are hidden */}
         <div className={!finalConfig.showBranding ? 'pt-0' : ''}>
-          {visibleSections.map((section) => (
-            <TrustSection
-              key={section.id}
-              section={section}
-              defaultExpanded={finalConfig.defaultExpanded}
-              showContent={finalConfig.showSectionContent}
-            />
-          ))}
+          {attestationData.length > 0 ? (
+            visibleSections.map((section) => (
+              <TrustSection
+                key={section.id}
+                section={section}
+                defaultExpanded={finalConfig.defaultExpanded}
+                showContent={finalConfig.showSectionContent}
+              />
+            ))
+          ) : reportV2 ? (
+            <div className="divide-y divide-border border-t border-border">
+              {[
+                {
+                  key: 'hardware' as const,
+                  title: 'TEE Hardware Verified',
+                  ok: reportV2.instances.every(
+                    (i) => i.verification.hardwareValid,
+                  ),
+                  detail: `${reportV2.instances[0]?.tee.toUpperCase() ?? 'TEE'} · ${reportV2.summary.verifiedInstances}/${reportV2.summary.totalInstances} instance(s)`,
+                },
+                {
+                  key: 'os' as const,
+                  title: 'Operating System Verified',
+                  ok: reportV2.instances.every((i) => i.verification.osValid),
+                  detail: reportV2.instances[0]?.imageVersion ?? 'dstack',
+                },
+                {
+                  key: 'sourceCode' as const,
+                  title: 'Source Code Verified',
+                  ok: reportV2.instances.every(
+                    (i) => i.verification.sourceCodeValid,
+                  ),
+                  detail: reportV2.contractFacts?.isComposeHashRegistered
+                    ? 'Compose hash registered on-chain'
+                    : 'Compose hash attested in RTMR3',
+                },
+                {
+                  key: 'zeroTrust' as const,
+                  title: 'Network End-to-End Encrypted',
+                  ok: Boolean(
+                    reportV2.gateway.baseDomain || reportV2.app.domain,
+                  ),
+                  detail: reportV2.gateway.baseDomain || reportV2.app.domain,
+                },
+                {
+                  key: 'authority' as const,
+                  title: 'Distributed Root-of-Trust Verified',
+                  ok: Boolean(reportV2.kms.slug || reportV2.kms.version),
+                  detail: reportV2.kms.slug ?? reportV2.kms.version,
+                },
+              ]
+                .filter((row) => finalConfig.sections[row.key])
+                .map((row) => (
+                  <div key={row.key} className="space-y-1 px-5 py-3">
+                    <SectionHeader title={row.title} />
+                    {finalConfig.showSectionContent && (
+                      <p className="truncate pl-8 font-mono text-xs text-muted-foreground">
+                        {row.ok
+                          ? row.detail
+                          : 'Verification attention required'}
+                      </p>
+                    )}
+                  </div>
+                ))}
+            </div>
+          ) : null}
         </div>
 
         {/* Powered by Phala footer */}

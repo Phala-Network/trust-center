@@ -7,29 +7,21 @@ import {AppLogo} from '@/components/app-logo'
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 import {getAppBadges} from '@/lib/app-badges'
-import {
-  buildExplorerAddressUrl,
-  getChainInfo,
-} from '@/lib/chain-explorer'
+import {buildExplorerAddressUrl, getChainInfo} from '@/lib/chain-explorer'
 import type {AppWithTask} from '@/lib/db-types'
+import {copyToClipboard} from '@/lib/utils'
 
 const CopyHashButton: React.FC<{value: string}> = ({value}) => {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
-    try {
-      await navigator.clipboard.writeText(value)
+    const ok = await copyToClipboard(value)
+    if (ok) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1400)
-    } catch {
-      console.error('Failed to copy')
     }
   }
 
@@ -201,6 +193,7 @@ export const ReportHeader: React.FC<{
                     alt="Intel"
                     width={28}
                     height={11}
+                    className="brightness-0 opacity-80 dark:brightness-100 dark:opacity-100"
                   />
                   {hasGpu && (
                     <>

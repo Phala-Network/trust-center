@@ -1,6 +1,6 @@
 'use client'
 
-import {Copy, ExternalLink} from 'lucide-react'
+import {Check, Copy, ExternalLink} from 'lucide-react'
 import {useState} from 'react'
 
 import {useAttestationData} from '@/components/attestation-data-context'
@@ -19,6 +19,7 @@ import {Switch} from '@/components/ui/switch'
 import CompactReportWidget, {
   type CompactReportWidgetConfig,
 } from '@/components/visualization/compact-report-widget'
+import {copyToClipboard} from '@/lib/utils'
 
 interface WidgetPlaygroundModalProps {
   open: boolean
@@ -69,7 +70,10 @@ export default function WidgetPlaygroundModal({
     appId: appId || undefined,
     taskId: taskId || undefined,
   })
-  const {attestationData} = useAttestationData()
+  const {attestationData, reportV2, loading} = useAttestationData()
+  const [copiedEmbed, setCopiedEmbed] = useState(false)
+  const hasReportData =
+    Boolean(reportV2) || (attestationData && attestationData.length > 0)
 
   const updateConfig = (
     key: keyof Omit<WidgetConfig, 'sections'>,
@@ -378,11 +382,13 @@ export default function WidgetPlaygroundModal({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => window.open(demoUrl, '_blank')}
-                className="gap-1.5 rounded-[4px]"
+                className="shrink-0 gap-1.5 rounded-[4px]"
+                asChild
               >
-                Preview in App
-                <ExternalLink className="h-3.5 w-3.5" />
+                <a href={demoUrl} target="_blank" rel="noopener noreferrer">
+                  Preview in App
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
               </Button>
             </div>
 
@@ -464,7 +470,7 @@ export default function WidgetPlaygroundModal({
                 </div>
               ) : (
                 <div className="rounded-[4px] overflow-auto flex-1">
-                  {attestationData && attestationData.length > 0 ? (
+                  {!loading && hasReportData ? (
                     <CompactReportWidget config={config} />
                   ) : (
                     <div className="p-8 text-center text-muted-foreground">
@@ -478,25 +484,40 @@ export default function WidgetPlaygroundModal({
         </div>
 
         {/* Embed Code - Bottom Fixed Section */}
-        <div className="border-t border-border pt-4 mt-4">
-          <Label className="font-mono text-[11px] uppercase tracking-[.14em] text-muted-foreground">
-            Embed code
-          </Label>
-          <div className="relative mt-2">
-            <pre className="rounded-[4px] border border-white/10 bg-[var(--surface-trust-path)] p-3 font-mono text-xs text-white/85 overflow-x-auto max-h-24">
-              <code>{embedCode}</code>
-            </pre>
+        <div className="mt-4 border-t border-border pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="font-mono text-[11px] uppercase tracking-[.14em] text-muted-foreground">
+              Embed code
+            </Label>
             <Button
               size="sm"
-              variant="ghost"
-              className="absolute top-2 right-2 h-7 w-7 rounded-[4px] p-0 text-white/70 hover:bg-white/10 hover:text-white"
-              onClick={() => {
-                navigator.clipboard.writeText(embedCode)
+              variant="outline"
+              aria-label={copiedEmbed ? 'Copied embed code' : 'Copy embed code'}
+              className="h-7 gap-1.5 rounded-[4px] px-2.5 text-xs"
+              onClick={async () => {
+                const ok = await copyToClipboard(embedCode)
+                if (ok) {
+                  setCopiedEmbed(true)
+                  setTimeout(() => setCopiedEmbed(false), 1800)
+                }
               }}
             >
-              <Copy className="h-3 w-3" />
+              {copiedEmbed ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy
+                </>
+              )}
             </Button>
           </div>
+          <pre className="mt-2 max-h-24 overflow-x-auto rounded-[4px] border border-white/10 bg-[var(--surface-trust-path)] p-3 font-mono text-xs text-white/85">
+            <code>{embedCode}</code>
+          </pre>
         </div>
       </DialogContent>
     </Dialog>
