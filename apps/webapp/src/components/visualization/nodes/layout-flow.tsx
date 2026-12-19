@@ -258,7 +258,7 @@ const LayoutFlow: React.FC = () => {
     setSelectedObjectId(null)
   }
 
-  const onNodeDragStop = useCallback((_event: React.MouseEvent, node: Node) => {
+  const onNodeDragStop = useCallback((_event: React.MouseEvent | MouseEvent | TouchEvent, node: Node) => {
     setCustomPositions((prev) => {
       const newPositions = new Map(prev)
       newPositions.set(node.id, {
