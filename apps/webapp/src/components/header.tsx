@@ -8,11 +8,12 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import type React from 'react'
-import {useMemo, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 
 import {useAttestationData} from '@/components/attestation-data-context'
 import {Input} from '@/components/ui/input'
@@ -41,26 +42,61 @@ export default function Header() {
   const [appId] = useAtom(appIdAtom)
   const [taskId] = useAtom(taskIdAtom)
   const [showWidgetModal, setShowWidgetModal] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [isSearchFocused, setIsSearchFocused] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   const isVisualizerActive = workspaceMode === 'visualizer'
   const hasVisualizerData = attestationData.length > 0
 
+  // Search across object name, id, description, and field keys (e.g. rtmr3, mrtd, compose_hash)
   const filteredObjects = useMemo(() => {
-    if (!searchTerm.trim()) return []
-    const term = searchTerm.toLowerCase()
+    const term = searchTerm.trim().toLowerCase()
+    if (!term) return []
     return attestationData
-      .filter(
-        (o) =>
-          o.name.toLowerCase().includes(term) ||
-          o.id.toLowerCase().includes(term),
-      )
+      .map((o) => {
+        const matchedField = Object.keys(o.fields).find((k) =>
+          k.toLowerCase().includes(term),
+        )
+        const nameMatch = o.name.toLowerCase().includes(term)
+        const idMatch = o.id.toLowerCase().includes(term)
+        const descMatch = o.description?.toLowerCase().includes(term) ?? false
+        if (!nameMatch && !idMatch && !descMatch && !matchedField) return null
+        return {object: o, matchedField}
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
       .slice(0, 10)
   }, [searchTerm, attestationData])
+
+  useEffect(() => {
+    setActiveIndex(0)
+  }, [searchTerm])
+
+  // Press "/" to focus proof-object search in Visualizer mode
+  useEffect(() => {
+    if (!isVisualizerActive || !hasVisualizerData) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      e.preventDefault()
+      searchInputRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isVisualizerActive, hasVisualizerData])
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     setSearchTerm(value)
-    setShowAutocomplete(value.length > 0)
+    setShowAutocomplete(value.trim().length > 0)
   }
 
   const handleObjectSelect = (objectId: string) => {
@@ -69,6 +105,29 @@ export default function Header() {
     setShowAutocomplete(false)
     if (workspaceMode !== 'visualizer') {
       setWorkspaceMode('visualizer')
+    }
+  }
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      setSearchTerm('')
+      setShowAutocomplete(false)
+      searchInputRef.current?.blur()
+      return
+    }
+    if (!showAutocomplete || filteredObjects.length === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActiveIndex((prev) => (prev + 1) % filteredObjects.length)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiveIndex(
+        (prev) => (prev - 1 + filteredObjects.length) % filteredObjects.length,
+      )
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const picked = filteredObjects[activeIndex] ?? filteredObjects[0]
+      if (picked) handleObjectSelect(picked.object.id)
     }
   }
 
@@ -150,39 +209,88 @@ export default function Header() {
           </div>
         )}
 
-        {/* Object Search (desktop, when Visualizer is active) */}
+        {/* Proof Object Search (desktop, when Visualizer is active) */}
         {isVisualizerActive && hasVisualizerData && (
           <div className="relative hidden min-w-0 max-w-xs flex-1 lg:block xl:max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search proof objects…"
+              ref={searchInputRef}
+              placeholder="Search objects or fields (e.g. rtmr3, kms)…"
               value={searchTerm}
               onChange={handleSearchChange}
-              onFocus={() => setShowAutocomplete(searchTerm.length > 0)}
+              onKeyDown={handleSearchKeyDown}
+              onFocus={() => {
+                setIsSearchFocused(true)
+                setShowAutocomplete(searchTerm.trim().length > 0)
+              }}
               onBlur={() => {
+                setIsSearchFocused(false)
                 requestAnimationFrame(() => {
                   requestAnimationFrame(() => {
                     setShowAutocomplete(false)
                   })
                 })
               }}
-              className="h-8 pl-8 text-xs"
+              className="h-8 pr-8 pl-8 text-xs"
             />
-            {showAutocomplete && filteredObjects.length > 0 && (
-              <div className="absolute top-full right-0 left-0 z-50 mt-1 max-h-60 overflow-auto rounded-[4px] border border-border bg-popover shadow-md">
-                {filteredObjects.map((object) => (
-                  <button
-                    key={object.id}
-                    type="button"
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-popover-foreground transition-colors hover:bg-muted"
-                    onClick={() => handleObjectSelect(object.id)}
-                  >
-                    <span className="font-medium">{object.name}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {object.id}
-                    </span>
-                  </button>
-                ))}
+            {searchTerm ? (
+              <button
+                type="button"
+                aria-label="Clear object search"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setSearchTerm('')
+                  setShowAutocomplete(false)
+                }}
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : (
+              !isSearchFocused && (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+                >
+                  /
+                </kbd>
+              )
+            )}
+            {showAutocomplete && (
+              <div className="absolute top-full right-0 left-0 z-50 mt-1 max-h-64 overflow-auto rounded-[4px] border border-border bg-popover shadow-md">
+                {filteredObjects.length > 0 ? (
+                  filteredObjects.map(({object, matchedField}, index) => (
+                    <button
+                      key={object.id}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-popover-foreground transition-colors',
+                        index === activeIndex
+                          ? 'bg-muted'
+                          : 'hover:bg-muted/70',
+                      )}
+                      onClick={() => handleObjectSelect(object.id)}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium">{object.name}</div>
+                        {matchedField && (
+                          <div className="font-mono text-[11px] text-muted-foreground">
+                            field: {matchedField}
+                          </div>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        {object.id}
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="px-3 py-2.5 text-xs text-muted-foreground">
+                    No matching proof objects
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -238,7 +346,7 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Mobile Segmented Switcher Bar (<md) — never wraps, zero collision */}
+      {/* Mobile Segmented Switcher Bar (<md) */}
       {reportV2 && (
         <div className="flex items-center border-border border-t bg-muted/30 px-3 py-1.5 md:hidden">
           <div

@@ -1,17 +1,27 @@
 'use client'
 
 import {debounce} from 'es-toolkit'
-import {Search, X} from 'lucide-react'
+import {Loader2, Search, X} from 'lucide-react'
 import {parseAsArrayOf, parseAsString, useQueryStates} from 'nuqs'
-import {useEffect, useMemo, useState, useTransition} from 'react'
+import {useEffect, useMemo, useRef, useState, useTransition} from 'react'
 
 import {Button} from '@/components/ui/button'
 import {Checkbox} from '@/components/ui/checkbox'
 import {Input} from '@/components/ui/input'
 import {useDstackVersions} from '@/lib/queries'
 
-export function AppFilters({username}: {username?: string} = {}) {
+interface AppFiltersProps {
+  username?: string
+  isFetching?: boolean
+}
+
+export function AppFilters({
+  username,
+  isFetching = false,
+}: AppFiltersProps = {}) {
   const [, startTransition] = useTransition()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [isFocused, setIsFocused] = useState(false)
 
   const [{keyword, dstackVersions: selectedVersions}, setQuery] =
     useQueryStates(
@@ -20,49 +30,64 @@ export function AppFilters({username}: {username?: string} = {}) {
         dstackVersions: parseAsArrayOf(parseAsString).withDefault([]),
       },
       {
-        // shallow: true (default) only updates URL without triggering server re-render
-        // This allows client-side react-query to handle filtering without page refresh
-        // Pass startTransition for non-blocking UI updates
         startTransition,
       },
     )
 
-  // Fetch dstack versions with react-query (filtered by username if on user page)
   const {data: dstackVersions = []} = useDstackVersions({
     keyword,
     username,
   })
 
-  // Local state only for debounced search input
   const [searchValue, setSearchValue] = useState(keyword)
 
-  // Sync search value when keyword changes (e.g., browser back/forward)
   useEffect(() => {
     setSearchValue(keyword)
   }, [keyword])
 
-  // Debounced update function using es-toolkit
   const debouncedSetQuery = useMemo(
     () =>
       debounce((value: string) => {
-        setQuery({keyword: value || null})
-      }, 300),
+        setQuery({keyword: value.trim() || null})
+      }, 250),
     [setQuery],
   )
 
-  // Update search on input change
   useEffect(() => {
-    if (searchValue !== keyword) {
+    return () => debouncedSetQuery.cancel()
+  }, [debouncedSetQuery])
+
+  useEffect(() => {
+    if (searchValue.trim() !== keyword.trim()) {
       debouncedSetQuery(searchValue)
     }
   }, [searchValue, keyword, debouncedSetQuery])
+
+  // Press "/" to focus search input when not typing in another field
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      e.preventDefault()
+      inputRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const toggleVersion = (version: string) => {
     const newVersions = selectedVersions.includes(version)
       ? selectedVersions.filter((v) => v !== version)
       : [...selectedVersions, version]
 
-    // nuqs handles optimistic updates automatically
     setQuery({dstackVersions: newVersions.length > 0 ? newVersions : null})
   }
 
@@ -76,30 +101,66 @@ export function AppFilters({username}: {username?: string} = {}) {
     setQuery({keyword: null})
   }
 
-  const hasActiveFilters = keyword || selectedVersions.length > 0
+  const isDebouncing = searchValue.trim() !== keyword.trim()
+  const showSpinner = isDebouncing || isFetching
+  const hasActiveFilters =
+    Boolean(keyword.trim()) || selectedVersions.length > 0
 
   return (
     <div className="w-full space-y-6">
       {/* Search and Clear All Row */}
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-xl">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-0 flex-1 max-w-xl">
+          {showSpinner ? (
+            <Loader2
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground"
+            />
+          ) : (
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
+          )}
           <Input
-            placeholder="Search by app name or app ID..."
+            ref={inputRef}
+            placeholder="Search by app name, ID, contract, or domain…"
             value={searchValue}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             onChange={(e) => setSearchValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                debouncedSetQuery.flush()
+              } else if (e.key === 'Escape') {
+                if (searchValue) {
+                  clearSearch()
+                } else {
+                  inputRef.current?.blur()
+                }
+              }
+            }}
             className="pl-10 pr-10"
           />
-          {searchValue && (
+          {searchValue ? (
             <Button
               variant="ghost"
               size="sm"
               onClick={clearSearch}
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0 hover:bg-muted"
+              className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 p-0 hover:bg-muted"
             >
               <X className="h-4 w-4" />
               <span className="sr-only">Clear search</span>
             </Button>
+          ) : (
+            !isFocused && (
+              <kbd
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-[4px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline-block"
+              >
+                /
+              </kbd>
+            )
           )}
         </div>
         {hasActiveFilters && (
@@ -110,7 +171,7 @@ export function AppFilters({username}: {username?: string} = {}) {
               clearSearch()
               clearVersions()
             }}
-            className="whitespace-nowrap"
+            className="whitespace-nowrap rounded-[4px]"
           >
             Clear all filters
           </Button>
@@ -125,7 +186,7 @@ export function AppFilters({username}: {username?: string} = {}) {
               dstack version
             </h3>
             {selectedVersions.length > 0 && (
-              <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-[4px] font-mono uppercase tracking-wider">
+              <span className="rounded-[4px] bg-muted px-2 py-0.5 font-mono text-xs uppercase tracking-wider text-muted-foreground">
                 {selectedVersions.length} selected
               </span>
             )}
@@ -134,18 +195,18 @@ export function AppFilters({username}: {username?: string} = {}) {
             {dstackVersions.map((item) => (
               <label
                 key={item.version}
-                className="inline-flex items-center gap-2 bg-card border border-border rounded-[4px] px-3 py-2 cursor-pointer hover:bg-accent hover:border-accent-foreground/20 transition-colors has-[:checked]:bg-primary/15 has-[:checked]:border-primary-700 has-[:checked]:text-primary-900 dark:has-[:checked]:border-primary dark:has-[:checked]:text-primary"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-[4px] border border-border bg-card px-3 py-2 transition-colors hover:border-accent-foreground/20 hover:bg-accent has-[:checked]:border-primary-700 has-[:checked]:bg-primary/15 has-[:checked]:text-primary-900 dark:has-[:checked]:border-primary dark:has-[:checked]:text-primary"
               >
                 <Checkbox
                   id={item.version}
                   checked={selectedVersions.includes(item.version)}
                   onCheckedChange={() => toggleVersion(item.version)}
-                  className="data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                  className="data-[state=checked]:border-primary data-[state=checked]:bg-primary"
                 />
                 <span className="text-sm font-medium">
                   {item.version.replace(/^(dstack-|v)/, '')}
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
                   ({item.count})
                 </span>
               </label>
