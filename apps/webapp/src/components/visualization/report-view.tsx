@@ -89,12 +89,16 @@ const ReportView: FC = () => {
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: de-select all objects when clicking on the report view
-    // biome-ignore lint/a11y/useKeyWithClickEvents: de-select all objects when clicking on the report view
     <div
+      role="presentation"
       className="min-h-full bg-muted/40 pt-4 pb-8"
       onClick={() => {
         setSelectedObjectId(null)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setSelectedObjectId(null)
+        }
       }}
     >
       <div className="mx-auto max-w-[460px] px-3">

@@ -10,7 +10,8 @@ export default function WidgetDemoClient({
   configParam,
 }: WidgetDemoClientProps) {
   // Use the config param directly from server (already in short key format)
-  const widgetUrl = `/widget/app/${appId}/${taskId}${configParam}`
+  const safeConfigQuery = configParam.startsWith('?') ? configParam : ''
+  const widgetUrl = `/widget/app/${encodeURIComponent(appId)}/${encodeURIComponent(taskId)}${safeConfigQuery}`
 
   return (
     <div className="min-h-screen bg-background">
@@ -148,6 +149,7 @@ export default function WidgetDemoClient({
               src={widgetUrl}
               className="w-full h-full border-0"
               title="Trust Certificate Widget"
+              sandbox="allow-scripts allow-popups"
             />
           </div>
         </div>
@@ -156,7 +158,14 @@ export default function WidgetDemoClient({
         <div className="border-t bg-card p-4">
           <div className="flex gap-3 items-end">
             <div className="flex-1 relative">
+              <label
+                htmlFor="widget-demo-message"
+                className="mb-1 block text-xs font-medium text-muted-foreground"
+              >
+                Demo prompt (read-only)
+              </label>
               <input
+                id="widget-demo-message"
                 type="text"
                 placeholder="Type your message..."
                 className="w-full px-4 py-2.5 bg-muted/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
@@ -164,6 +173,8 @@ export default function WidgetDemoClient({
               />
             </div>
             <button
+              type="button"
+              aria-label="Send demo message"
               className="h-10 w-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center hover:bg-primary/90 transition-colors disabled:opacity-50"
               disabled
             >

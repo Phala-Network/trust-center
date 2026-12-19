@@ -2,7 +2,7 @@
 
 import {useAtom, useSetAtom} from 'jotai'
 import {useRouter, useSearchParams} from 'next/navigation'
-import {Fragment, useEffect, useRef} from 'react'
+import {Fragment, useEffect, useRef, useSyncExternalStore} from 'react'
 import type {ImperativePanelGroupHandle} from 'react-resizable-panels'
 
 import {useAttestationData} from '@/components/attestation-data-context'
@@ -24,13 +24,18 @@ interface PanelsProps {
   defaultLayout?: number[]
 }
 
-function isInIframe() {
-  if (typeof window === 'undefined') return false
+const emptySubscribe = () => () => {}
+
+function getIsInIframeSnapshot() {
   try {
     return window.self !== window.top
   } catch {
     return true
   }
+}
+
+function getIsInIframeServerSnapshot() {
+  return false
 }
 
 export default function Panels({defaultLayout}: PanelsProps) {
@@ -41,7 +46,12 @@ export default function Panels({defaultLayout}: PanelsProps) {
   const panelGroupRef = useRef<ImperativePanelGroupHandle>(null)
 
   // Use the layout hook for all layout logic
-  const {views, sizes, isClient, showBackButton} = useLayout()
+  const {views, sizes, showBackButton} = useLayout()
+  const inIframe = useSyncExternalStore(
+    emptySubscribe,
+    getIsInIframeSnapshot,
+    getIsInIframeServerSnapshot,
+  )
 
   // Set panel group ref to global atom
   useEffect(() => {
@@ -82,7 +92,7 @@ export default function Panels({defaultLayout}: PanelsProps) {
     <ResizablePanelGroup
       direction="horizontal"
       className="h-full flex-1"
-      autoSaveId={isInIframe() ? undefined : PANEL_LAYOUT_STORAGE_KEY}
+      autoSaveId={inIframe ? undefined : PANEL_LAYOUT_STORAGE_KEY}
       onLayout={onLayout}
       ref={panelGroupRef}
     >

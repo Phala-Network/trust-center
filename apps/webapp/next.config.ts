@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: 'frame-ancestors *',
+            value: 'frame-ancestors https: http://localhost:* http://127.0.0.1:*',
           },
         ],
       },

@@ -40,6 +40,7 @@ import {
   X,
 } from 'lucide-react'
 import type {ComponentType} from 'react'
+import Link from 'next/link'
 import {useEffect, useState} from 'react'
 
 import {Button} from '@/components/ui/button'
@@ -955,7 +956,7 @@ const PhalaNavbar = () => {
           className="min-w-full [&>div:last-child]:left-1/2 [&>div:last-child]:-translate-x-1/2"
         >
           <div className="flex min-h-[72px] w-full items-center justify-between gap-3 py-2">
-            <a href="/" className="flex shrink-0 items-center gap-3">
+            <Link href="/" className="flex shrink-0 items-center gap-3">
               <img
                 src="/logo.svg"
                 className="h-9 w-auto shrink-0"
@@ -965,7 +966,7 @@ const PhalaNavbar = () => {
               <span className="hidden whitespace-nowrap font-mono text-[11px] uppercase tracking-[.14em] text-foreground sm:inline">
                 Trust Center
               </span>
-            </a>
+            </Link>
 
             <NavigationMenuList className="hidden gap-1 xl:flex">
               {navigationMenuItems.map((item) => (
