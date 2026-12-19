@@ -1,7 +1,33 @@
 "use client"
 
 import * as React from "react"
-import * as RechartsPrimitive from "recharts"
+import dynamic from "next/dynamic"
+import type * as RechartsPrimitive from "recharts"
+
+const RechartsResponsiveContainer = dynamic(
+  () => import("recharts").then((mod) => mod.ResponsiveContainer),
+  { ssr: false }
+)
+const ChartTooltip = dynamic(
+  () =>
+    import("recharts").then(
+      (mod) =>
+        mod.Tooltip as unknown as React.ComponentType<
+          React.ComponentProps<typeof RechartsPrimitive.Tooltip>
+        >
+    ),
+  { ssr: false }
+)
+const ChartLegend = dynamic(
+  () =>
+    import("recharts").then(
+      (mod) =>
+        mod.Legend as unknown as React.ComponentType<
+          React.ComponentProps<typeof RechartsPrimitive.Legend>
+        >
+    ),
+  { ssr: false }
+)
 
 import { cn } from "@/lib/utils"
 
@@ -48,9 +74,10 @@ function ChartContainer({
 }) {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
+  const contextValue = React.useMemo(() => ({ config }), [config])
 
   return (
-    <ChartContext.Provider value={{ config }}>
+    <ChartContext.Provider value={contextValue}>
       <div
         data-slot="chart"
         data-chart={chartId}
@@ -61,9 +88,9 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer>
+        <RechartsResponsiveContainer>
           {children}
-        </RechartsPrimitive.ResponsiveContainer>
+        </RechartsResponsiveContainer>
       </div>
     </ChartContext.Provider>
   )
@@ -102,8 +129,6 @@ ${colorConfig
   )
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip
-
 function ChartTooltipContent({
   active,
   payload,
@@ -128,11 +153,12 @@ function ChartTooltipContent({
   }) {
   const { config } = useChart()
 
-  const tooltipLabel = React.useMemo(() => {
-    if (hideLabel || !payload?.length) {
-      return null
-    }
+  if (!active || !payload?.length) {
+    return null
+  }
 
+  let tooltipLabel: React.ReactNode = null
+  if (!hideLabel) {
     const [item] = payload
     const key = `${labelKey || item?.dataKey || item?.name || "value"}`
     const itemConfig = getPayloadConfigFromPayload(config, item, key)
@@ -142,30 +168,16 @@ function ChartTooltipContent({
         : itemConfig?.label
 
     if (labelFormatter) {
-      return (
+      tooltipLabel = (
         <div className={cn("font-medium", labelClassName)}>
           {labelFormatter(value, payload)}
         </div>
       )
+    } else if (value) {
+      tooltipLabel = (
+        <div className={cn("font-medium", labelClassName)}>{value}</div>
+      )
     }
-
-    if (!value) {
-      return null
-    }
-
-    return <div className={cn("font-medium", labelClassName)}>{value}</div>
-  }, [
-    label,
-    labelFormatter,
-    payload,
-    hideLabel,
-    labelClassName,
-    config,
-    labelKey,
-  ])
-
-  if (!active || !payload?.length) {
-    return null
   }
 
   const nestLabel = payload.length === 1 && indicator !== "dot"
@@ -249,8 +261,6 @@ function ChartTooltipContent({
     </div>
   )
 }
-
-const ChartLegend = RechartsPrimitive.Legend
 
 function ChartLegendContent({
   className,
