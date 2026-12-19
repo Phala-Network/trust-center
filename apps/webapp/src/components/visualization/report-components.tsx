@@ -66,6 +66,281 @@ export const TopBranding: React.FC = () => (
   </div>
 )
 
+function ReportIdentitySection({
+  app,
+  badges,
+  hasGpu,
+  showVerificationStatus,
+}: {
+  app: AppWithTask
+  badges: ReturnType<typeof getAppBadges>
+  hasGpu: boolean
+  showVerificationStatus: boolean
+}) {
+  const displayName = app.profile?.displayName || app.appName
+  const displayUser = app.workspaceProfile?.displayName || undefined
+  const avatarUrl =
+    app.profile?.fullAvatarUrl || app.workspaceProfile?.fullAvatarUrl
+
+  return (
+    <div className="px-5 pt-4 pb-4">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+          App
+        </p>
+        {showVerificationStatus && (
+          <span className="inline-flex items-center gap-1.5 border border-emerald-300 bg-emerald-50 px-2 py-1 font-mono text-[10px] uppercase tracking-[.14em] text-emerald-800">
+            <Check className="size-3 text-emerald-700" strokeWidth={3} />
+            Verified
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-start gap-3">
+        {avatarUrl ? (
+          <Avatar className="size-12 shrink-0 rounded-[4px] border border-border">
+            <AvatarImage
+              src={avatarUrl}
+              alt={displayName}
+              className="object-contain"
+            />
+            <AvatarFallback className="rounded-[4px]">
+              {displayName.slice(0, 2).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        ) : (
+          <AppLogo
+            appId={app.id ?? undefined}
+            appName={displayName}
+            size="md"
+            className="size-12 shrink-0"
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {displayUser && (
+            <p className="truncate font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+              {displayUser}
+            </p>
+          )}
+          <h1 className="truncate font-display text-2xl leading-tight text-foreground">
+            {displayName}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {badges.versionBadge.show && (
+              <span className="inline-flex items-center gap-1">
+                <Image
+                  src="/dstack.svg"
+                  alt="dstack"
+                  width={42}
+                  height={11}
+                  className="opacity-70 dark:hidden"
+                />
+                <Image
+                  src="/dstack_dark.svg"
+                  alt="dstack"
+                  width={42}
+                  height={11}
+                  className="hidden opacity-70 dark:block"
+                />
+                <span className="font-mono text-[11px]">
+                  {badges.versionBadge.fullVersion}
+                </span>
+              </span>
+            )}
+            <span className="text-muted-foreground/40">·</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span>attested by</span>
+              <Image
+                src="/intel_white.png"
+                alt="Intel"
+                width={28}
+                height={11}
+                className="brightness-0 opacity-80 dark:brightness-100 dark:opacity-100"
+              />
+              {hasGpu && (
+                <>
+                  <span>+</span>
+                  <Image
+                    src="/nvidia.svg"
+                    alt="NVIDIA"
+                    width={42}
+                    height={11}
+                    className="dark:hidden"
+                  />
+                  <Image
+                    src="/nvidia_dark.svg"
+                    alt="NVIDIA"
+                    width={42}
+                    height={11}
+                    className="hidden dark:block"
+                  />
+                </>
+              )}
+            </span>
+            {badges.kmsBadge.show && (
+              <>
+                <span className="text-muted-foreground/40">·</span>
+                <Badge
+                  variant="outline"
+                  className="h-5 rounded-[4px] px-2 font-mono text-[10px] uppercase tracking-wider"
+                >
+                  {badges.kmsBadge.text}
+                </Badge>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {app.profile?.description && (
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground/80">
+          {app.profile.description}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function ReportMetadataGrid({
+  app,
+  badges,
+}: {
+  app: AppWithTask
+  badges: ReturnType<typeof getAppBadges>
+}) {
+  const displayDomain = app.profile?.customDomain || app.domain
+  const appContractUrl = buildExplorerAddressUrl(
+    app?.chainId,
+    app?.contractAddress,
+  )
+  const kmsContractUrl = buildExplorerAddressUrl(
+    app?.chainId,
+    app?.kmsContractAddress,
+  )
+  const chainInfo = getChainInfo(app?.chainId)
+  const isOnchain = appContractUrl != null
+  const isCentralized = badges.versionBadge.majorMinor === '0.3'
+  const idLabel = isOnchain ? 'Contract' : 'App ID'
+  const idTooltip = isOnchain
+    ? `Per-app DstackApp contract on ${chainInfo?.name ?? 'chain'}`
+    : isCentralized
+      ? 'Internal dstack identifier — pre-contract era (dstack 0.3)'
+      : 'Internal dstack identifier — no on-chain deployment for HostedBy KMS'
+
+  return (
+    <div className="border-t border-border">
+      <dl className="divide-y divide-border">
+        <div className="flex items-center gap-3 px-5 py-2 text-sm">
+          <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+            Domain
+          </dt>
+          <dd className="min-w-0 flex-1 truncate text-foreground">
+            {displayDomain}
+          </dd>
+        </div>
+
+        <div className="flex items-center gap-3 px-5 py-2 text-sm">
+          <dt className="inline-flex w-[72px] shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+            {idLabel}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${idLabel} info`}
+                  className="text-muted-foreground/60 transition-colors hover:text-foreground"
+                >
+                  <HelpCircle className="size-3" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs text-xs">
+                {idTooltip}
+              </TooltipContent>
+            </Tooltip>
+          </dt>
+          <dd
+            className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
+            title={app.contractAddress}
+          >
+            {isOnchain ? (
+              <a
+                href={appContractUrl ?? '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-phala-blue-500 hover:text-foreground dark:text-phala-blue-300"
+              >
+                {truncateMiddle(app.contractAddress, 8, 6)}
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            ) : (
+              truncateMiddle(app.contractAddress, 8, 6)
+            )}
+          </dd>
+          <CopyHashButton value={app.contractAddress} />
+        </div>
+
+        {kmsContractUrl && app.kmsContractAddress && (
+          <div className="flex items-center gap-3 px-5 py-2 text-sm">
+            <dt className="inline-flex w-[72px] shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+              KMS
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="KMS contract info"
+                    className="text-muted-foreground/60 transition-colors hover:text-foreground"
+                  >
+                    <HelpCircle className="size-3" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs text-xs">
+                  DstackKms governance contract on {chainInfo?.name ?? 'chain'}{' '}
+                  — authorizes which apps can boot and request keys.
+                </TooltipContent>
+              </Tooltip>
+            </dt>
+            <dd
+              className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
+              title={app.kmsContractAddress}
+            >
+              <a
+                href={kmsContractUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-phala-blue-500 hover:text-foreground dark:text-phala-blue-300"
+              >
+                {truncateMiddle(app.kmsContractAddress, 8, 6)}
+                <ExternalLink className="size-3 shrink-0" />
+              </a>
+            </dd>
+            <CopyHashButton value={app.kmsContractAddress} />
+            {chainInfo && (
+              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                {chainInfo.name}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3 px-5 py-2 text-sm">
+          <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+            Time
+          </dt>
+          <dd className="min-w-0 flex-1 font-mono text-xs text-muted-foreground">
+            {new Date(app.task.createdAt).toLocaleString('en-US', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            })}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+
 // Shared Report Header Component
 export const ReportHeader: React.FC<{
   app: AppWithTask
@@ -90,294 +365,23 @@ export const ReportHeader: React.FC<{
     app?.kmsContractAddress,
     app?.task.dataObjects,
   )
-
-  // Build chain-explorer URLs for any address backed by a real chainId.
-  const appContractUrl = buildExplorerAddressUrl(
-    app?.chainId,
-    app?.contractAddress,
-  )
-  const kmsContractUrl = buildExplorerAddressUrl(
-    app?.chainId,
-    app?.kmsContractAddress,
-  )
-  const chainInfo = getChainInfo(app?.chainId)
-
-  // Check if app has GPU attestation
   const hasGpu = app?.task.dataObjects?.includes('app-gpu') ?? false
-
-  // Use profile display name if available, otherwise fallback to appName
-  const displayName = app.profile?.displayName || app.appName
-  // Show workspace displayName (all apps should have featured builder workspace profile)
-  const displayUser = app.workspaceProfile?.displayName || undefined
-  // Use customDomain if available, otherwise fallback to domain
-  const displayDomain = app.profile?.customDomain || app.domain
-
-  // Get avatar URL from profile (priority: app → workspace)
-  const avatarUrl =
-    app.profile?.fullAvatarUrl || app.workspaceProfile?.fullAvatarUrl
 
   return (
     <div className="overflow-hidden rounded-[4px] border border-border bg-card">
-      {/* Identity row — eyebrow + title + status pill in one tight zone */}
       {showAppInfo && (
-        <div className="px-5 pt-4 pb-4">
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-              App
-            </p>
-            {showVerificationStatus && (
-              <span className="inline-flex items-center gap-1.5 border border-emerald-300 bg-emerald-50 px-2 py-1 font-mono text-[10px] uppercase tracking-[.14em] text-emerald-800">
-                <Check className="size-3 text-emerald-700" strokeWidth={3} />
-                Verified
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-start gap-3">
-            {avatarUrl ? (
-              <Avatar className="size-12 shrink-0 rounded-[4px] border border-border">
-                <AvatarImage
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="object-contain"
-                />
-                <AvatarFallback className="rounded-[4px]">
-                  {displayName.slice(0, 2).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            ) : (
-              <AppLogo
-                appId={app.id ?? undefined}
-                appName={displayName}
-                size="md"
-                className="size-12 shrink-0"
-              />
-            )}
-            <div className="flex min-w-0 flex-1 flex-col">
-              {displayUser && (
-                <p className="truncate font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                  {displayUser}
-                </p>
-              )}
-              <h1 className="truncate font-display text-2xl leading-tight text-foreground">
-                {displayName}
-              </h1>
-              {/* compact one-liner: dstack version · attested by intel/nvidia */}
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                {badges.versionBadge.show && (
-                  <span className="inline-flex items-center gap-1">
-                    <Image
-                      src="/dstack.svg"
-                      alt="dstack"
-                      width={42}
-                      height={11}
-                      className="opacity-70 dark:hidden"
-                    />
-                    <Image
-                      src="/dstack_dark.svg"
-                      alt="dstack"
-                      width={42}
-                      height={11}
-                      className="opacity-70 hidden dark:block"
-                    />
-                    <span className="font-mono text-[11px]">
-                      {badges.versionBadge.fullVersion}
-                    </span>
-                  </span>
-                )}
-                <span className="text-muted-foreground/40">·</span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span>attested by</span>
-                  <Image
-                    src="/intel_white.png"
-                    alt="Intel"
-                    width={28}
-                    height={11}
-                    className="brightness-0 opacity-80 dark:brightness-100 dark:opacity-100"
-                  />
-                  {hasGpu && (
-                    <>
-                      <span>+</span>
-                      <Image
-                        src="/nvidia.svg"
-                        alt="NVIDIA"
-                        width={42}
-                        height={11}
-                        className="dark:hidden"
-                      />
-                      <Image
-                        src="/nvidia_dark.svg"
-                        alt="NVIDIA"
-                        width={42}
-                        height={11}
-                        className="hidden dark:block"
-                      />
-                    </>
-                  )}
-                </span>
-                {badges.kmsBadge.show && (
-                  <>
-                    <span className="text-muted-foreground/40">·</span>
-                    <Badge
-                      variant="outline"
-                      className="h-5 rounded-[4px] px-2 font-mono text-[10px] uppercase tracking-wider"
-                    >
-                      {badges.kmsBadge.text}
-                    </Badge>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {app.profile?.description && (
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground/80">
-              {app.profile.description}
-            </p>
-          )}
-        </div>
+        <ReportIdentitySection
+          app={app}
+          badges={badges}
+          hasGpu={hasGpu}
+          showVerificationStatus={showVerificationStatus}
+        />
       )}
 
-      {/* Compact metadata grid */}
       {showAppInfo && showAttributes && (
-        <div className="border-t border-border">
-          <dl className="divide-y divide-border">
-            <div className="flex items-center gap-3 px-5 py-2 text-sm">
-              <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                Domain
-              </dt>
-              <dd className="min-w-0 flex-1 truncate text-foreground">
-                {displayDomain}
-              </dd>
-            </div>
-            {(() => {
-              // Three modes drive both the label and the help tooltip:
-              //   - "onchain"     → 0.5+ with a real chain + deployable address
-              //   - "centralized" → dstack 0.3 (LegacyKmsStubVerifier)
-              //   - "hostedBy"    → 0.5+ HostedBy Phala (chainId null or 0)
-              // For onchain, the value IS a deployed DstackApp contract on the
-              // chain, so we label it "Contract" and link to the explorer.
-              // For the other two, the value is just `0x{dstack_app_id}` —
-              // a logical identifier the dstack KMS uses to look the app up,
-              // not a deployed contract anywhere.
-              const isOnchain = appContractUrl != null
-              const isCentralized = badges.versionBadge.majorMinor === '0.3'
-              const idLabel = isOnchain ? 'Contract' : 'App ID'
-              const idTooltip = isOnchain
-                ? `Per-app DstackApp contract on ${chainInfo?.name ?? 'chain'}`
-                : isCentralized
-                  ? 'Internal dstack identifier — pre-contract era (dstack 0.3)'
-                  : 'Internal dstack identifier — no on-chain deployment for HostedBy KMS'
-
-              return (
-                <div className="flex items-center gap-3 px-5 py-2 text-sm">
-                  <dt className="inline-flex w-[72px] shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                    {idLabel}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label={`${idLabel} info`}
-                          className="text-muted-foreground/60 transition-colors hover:text-foreground"
-                        >
-                          <HelpCircle className="size-3" />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs text-xs">
-                        {idTooltip}
-                      </TooltipContent>
-                    </Tooltip>
-                  </dt>
-                  <dd
-                    className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
-                    title={app.contractAddress}
-                  >
-                    {isOnchain ? (
-                      <a
-                        href={appContractUrl ?? '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-phala-blue-500 hover:text-foreground dark:text-phala-blue-300"
-                      >
-                        {truncateMiddle(app.contractAddress, 8, 6)}
-                        <ExternalLink className="size-3 shrink-0" />
-                      </a>
-                    ) : (
-                      truncateMiddle(app.contractAddress, 8, 6)
-                    )}
-                  </dd>
-                  <CopyHashButton value={app.contractAddress} />
-                </div>
-              )
-            })()}
-            {/* KMS contract row — only meaningful when there's a real chain
-                contract to link to. For HostedBy / Centralized modes the
-                `kmsContractAddress` is either null or the sentinel "phala",
-                neither of which is informative; the badge already says
-                "KMS in TEE" / "Centralized KMS". */}
-            {kmsContractUrl && app.kmsContractAddress && (
-              <div className="flex items-center gap-3 px-5 py-2 text-sm">
-                <dt className="inline-flex w-[72px] shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                  KMS
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="KMS contract info"
-                        className="text-muted-foreground/60 transition-colors hover:text-foreground"
-                      >
-                        <HelpCircle className="size-3" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent className="max-w-xs text-xs">
-                      DstackKms governance contract on{' '}
-                      {chainInfo?.name ?? 'chain'} — authorizes which apps can
-                      boot and request keys.
-                    </TooltipContent>
-                  </Tooltip>
-                </dt>
-                <dd
-                  className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
-                  title={app.kmsContractAddress}
-                >
-                  <a
-                    href={kmsContractUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-phala-blue-500 hover:text-foreground dark:text-phala-blue-300"
-                  >
-                    {truncateMiddle(app.kmsContractAddress, 8, 6)}
-                    <ExternalLink className="size-3 shrink-0" />
-                  </a>
-                </dd>
-                <CopyHashButton value={app.kmsContractAddress} />
-                {chainInfo && (
-                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {chainInfo.name}
-                  </span>
-                )}
-              </div>
-            )}
-            <div className="flex items-center gap-3 px-5 py-2 text-sm">
-              <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                Time
-              </dt>
-              <dd className="min-w-0 flex-1 font-mono text-xs text-muted-foreground">
-                {new Date(app.task.createdAt).toLocaleString('en-US', {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  hour12: false,
-                })}
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <ReportMetadataGrid app={app} badges={badges} />
       )}
 
-      {/* View in Trust Center button (widget-mode only) */}
       {showTrustCenterButton && appId && taskId && (
         <div className="border-t border-border px-5 py-3">
           <Button

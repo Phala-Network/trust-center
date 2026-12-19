@@ -328,6 +328,95 @@ function CertificateView() {
   )
 }
 
+type ProofNodeId = (typeof PROOF_NODES)[number]['id']
+
+const GRAPH_EDGES: Array<{
+  id: string
+  d: string
+  nodes: ProofNodeId[]
+  idleStroke: string
+  activeWidth: string
+  idleWidth: string
+  dash: string
+  animClass: string
+}> = [
+  {
+    id: 'code-kms',
+    d: 'M145 65 C240 65 320 65 415 65',
+    nodes: ['code', 'kms'],
+    idleStroke: 'rgba(170,187,255,0.35)',
+    activeWidth: '3',
+    idleWidth: '1.75',
+    dash: '6 6',
+    animClass: 'animate-[tc-edge-flow_1.1s_linear_infinite]',
+  },
+  {
+    id: 'gateway-logs',
+    d: 'M145 190 C240 190 320 190 415 190',
+    nodes: ['gateway', 'logs'],
+    idleStroke: 'rgba(170,187,255,0.35)',
+    activeWidth: '3',
+    idleWidth: '1.75',
+    dash: '6 6',
+    animClass: 'animate-[tc-edge-flow_1.1s_linear_infinite]',
+  },
+  {
+    id: 'os-logs',
+    d: 'M145 315 C265 315 340 248 415 190',
+    nodes: ['os', 'logs'],
+    idleStroke: 'rgba(170,187,255,0.3)',
+    activeWidth: '3',
+    idleWidth: '1.75',
+    dash: '6 6',
+    animClass: 'animate-[tc-edge-flow_1.3s_linear_infinite]',
+  },
+  {
+    id: 'left-spine',
+    d: 'M100 100 L100 280',
+    nodes: ['code', 'gateway', 'os'],
+    idleStroke: 'rgba(170,187,255,0.28)',
+    activeWidth: '2',
+    idleWidth: '2',
+    dash: '5 6',
+    animClass: 'animate-[tc-edge-flow_1.6s_linear_infinite]',
+  },
+  {
+    id: 'right-spine',
+    d: 'M460 100 L460 160',
+    nodes: ['kms', 'logs'],
+    idleStroke: 'rgba(170,187,255,0.28)',
+    activeWidth: '2',
+    idleWidth: '2',
+    dash: '5 6',
+    animClass: 'animate-[tc-edge-flow_1.4s_linear_infinite]',
+  },
+]
+
+function GraphSvgEdges({selectedId}: {selectedId: ProofNodeId}) {
+  return (
+    <svg
+      className="absolute inset-0 h-full w-full"
+      viewBox="0 0 560 420"
+      aria-hidden="true"
+    >
+      {GRAPH_EDGES.map((edge) => {
+        const isActive = edge.nodes.includes(selectedId)
+        return (
+          <path
+            key={edge.id}
+            d={edge.d}
+            fill="none"
+            stroke={isActive ? 'oklch(0.8962 0.1971 123.29)' : edge.idleStroke}
+            strokeWidth={isActive ? edge.activeWidth : edge.idleWidth}
+            strokeDasharray={edge.dash}
+            className={edge.animClass}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
 function GraphView() {
   const [selectedId, setSelectedId] = useState<string>('gateway')
   const [userInteracted, setUserInteracted] = useState(false)
@@ -449,85 +538,7 @@ function GraphView() {
 
         {/* Desktop/tablet interactive node graph (sm+) */}
         <div className="relative hidden h-full min-h-[380px] sm:block">
-          <svg
-            className="absolute inset-0 h-full w-full"
-            viewBox="0 0 560 420"
-            aria-hidden="true"
-          >
-            {/* Top row: Code -> KMS */}
-            <path
-              d="M145 65 C240 65 320 65 415 65"
-              fill="none"
-              stroke={
-                selectedId === 'code' || selectedId === 'kms'
-                  ? 'oklch(0.8962 0.1971 123.29)'
-                  : 'rgba(170,187,255,0.35)'
-              }
-              strokeWidth={
-                selectedId === 'code' || selectedId === 'kms' ? '3' : '1.75'
-              }
-              strokeDasharray="6 6"
-              className="animate-[tc-edge-flow_1.1s_linear_infinite]"
-            />
-            {/* Middle row: Gateway -> Logs */}
-            <path
-              d="M145 190 C240 190 320 190 415 190"
-              fill="none"
-              stroke={
-                selectedId === 'gateway' || selectedId === 'logs'
-                  ? 'oklch(0.8962 0.1971 123.29)'
-                  : 'rgba(170,187,255,0.35)'
-              }
-              strokeWidth={
-                selectedId === 'gateway' || selectedId === 'logs' ? '3' : '1.75'
-              }
-              strokeDasharray="6 6"
-              className="animate-[tc-edge-flow_1.1s_linear_infinite]"
-            />
-            {/* Bottom-left OS -> Logs */}
-            <path
-              d="M145 315 C265 315 340 248 415 190"
-              fill="none"
-              stroke={
-                selectedId === 'os' || selectedId === 'logs'
-                  ? 'oklch(0.8962 0.1971 123.29)'
-                  : 'rgba(170,187,255,0.3)'
-              }
-              strokeWidth={
-                selectedId === 'os' || selectedId === 'logs' ? '3' : '1.75'
-              }
-              strokeDasharray="6 6"
-              className="animate-[tc-edge-flow_1.3s_linear_infinite]"
-            />
-            {/* Left vertical spine: Code -> Gateway -> OS */}
-            <path
-              d="M100 100 L100 280"
-              fill="none"
-              stroke={
-                selectedId === 'code' ||
-                selectedId === 'gateway' ||
-                selectedId === 'os'
-                  ? 'oklch(0.8962 0.1971 123.29)'
-                  : 'rgba(170,187,255,0.28)'
-              }
-              strokeWidth="2"
-              strokeDasharray="5 6"
-              className="animate-[tc-edge-flow_1.6s_linear_infinite]"
-            />
-            {/* Right vertical spine: KMS -> Logs */}
-            <path
-              d="M460 100 L460 160"
-              fill="none"
-              stroke={
-                selectedId === 'kms' || selectedId === 'logs'
-                  ? 'oklch(0.8962 0.1971 123.29)'
-                  : 'rgba(170,187,255,0.28)'
-              }
-              strokeWidth="2"
-              strokeDasharray="5 6"
-              className="animate-[tc-edge-flow_1.4s_linear_infinite]"
-            />
-          </svg>
+          <GraphSvgEdges selectedId={selectedId} />
 
           {PROOF_NODES.map((node) => {
             const isSelected = node.id === selectedId

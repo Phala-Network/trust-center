@@ -2,102 +2,18 @@
 
 import {Check, ChevronDown, Copy, ShieldCheck} from 'lucide-react'
 import type React from 'react'
-import {useEffect, useState} from 'react'
+import {useState} from 'react'
 
 import {useAttestationData} from '@/components/attestation-data-context'
 import type {DataObjectId} from '@/data/schema'
 import {cn, copyToClipboard} from '@/lib/utils'
 
-// Helper to get dark mode version of vendor icon
-const getVendorIconSrc = (icon: string) => {
-  const darkIcons: Record<string, string> = {
-    '/nvidia.svg': '/nvidia_dark.svg',
-    '/dstack.svg': '/dstack_dark.svg',
-    '/logo.svg': '/logo_dark.svg',
-  }
-  return {
-    light: icon,
-    dark: darkIcons[icon] || icon,
-  }
-}
-
-const shouldShowItaCertifiedBadge = (
-  itemId: string,
-  attestationData: Array<{id: string; fields?: Record<string, unknown>}>,
-): boolean => {
-  const itaValue = attestationData.find((o) => o.id === itemId)?.fields
-    ?.intel_trust_authority
-
-  if (typeof itaValue === 'string') {
-    return itaValue.trim() !== '' && itaValue !== 'N/A'
-  }
-
-  return itaValue !== undefined && itaValue !== null
-}
-
-// Categorical card theme — shared between report view (col 1) and nodes view
-// (col 3) so cards of the same kind read as the SAME color across columns.
-// Per-vendor themes take precedence over kind themes; the hardware section's
-// Intel + NVIDIA cards get strong brand-color title strips with lighter card
-// bodies in the same hue.
-type CardKind = 'gateway' | 'kms' | 'app'
-
-interface CardTheme {
-  /** Title-strip className — bg + text color (strong for vendors, pastel for kinds). */
-  title: string
-  /** Card-body className — lighter tint of the same hue. */
-  card: string
-}
-
-const getKindFromItemId = (id: string): CardKind => {
-  if (id.startsWith('gateway')) return 'gateway'
-  if (id.startsWith('kms')) return 'kms'
-  return 'app'
-}
-
-// Exported so node graph can render kind-tinted title strips on fallback
-// nodes (Event Logs, TEE Hardware, etc.) that don't have a REPORT_ITEMS entry.
-export type {CardKind, CardTheme}
-export {getKindFromItemId}
-
-// Strong-title + very-light-body themes for branded hardware cards.
-const VENDOR_THEMES: Record<string, CardTheme> = {
-  intel: {
-    title: 'bg-intel-blue-500 text-white',
-    card: 'bg-intel-blue-50',
-  },
-  nvidia: {
-    title: 'bg-nvidia-green-500 text-white',
-    card: 'bg-nvidia-green-50',
-  },
-}
-
-// Kind themes — same rhythm as vendor cards: strong title (white text) +
-// very light body in the same hue.
-const KIND_THEMES: Record<CardKind, CardTheme> = {
-  gateway: {
-    title: 'bg-phala-orange-500 text-white',
-    card: 'bg-phala-orange-50',
-  },
-  kms: {title: 'bg-primary-700 text-white', card: 'bg-primary-50'},
-  app: {title: 'bg-phala-blue-500 text-white', card: 'bg-phala-blue-50'},
-}
-
-const getVendorFromIcon = (vendorIcon?: string): string | null => {
-  if (!vendorIcon) return null
-  if (vendorIcon.includes('intel')) return 'intel'
-  if (vendorIcon.includes('nvidia')) return 'nvidia'
-  return null
-}
-
-const getCardTheme = (item: ReportItem): CardTheme => {
-  const vendor = getVendorFromIcon(item.vendorIcon)
-  if (vendor && VENDOR_THEMES[vendor]) return VENDOR_THEMES[vendor]
-  return KIND_THEMES[getKindFromItemId(item.id)]
-}
-
-// Kind-only theme (used by node-graph fallback nodes).
-export const getKindTheme = (kind: CardKind): CardTheme => KIND_THEMES[kind]
+import {
+  collectReportItemFields,
+  getCardTheme,
+  getVendorIconSrc,
+  shouldShowItaCertifiedBadge,
+} from './report-item-theme'
 
 const ItaCertifiedBadge: React.FC = () => (
   <span className="inline-flex items-center gap-1 rounded-[4px] border border-primary/40 bg-primary/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[.14em] text-primary-700 dark:text-primary">
@@ -359,43 +275,73 @@ const CardHeader: React.FC<{
   )
 }
 
-// Card content with vendor title, intro, fields, links, and curl request
-const CardContent: React.FC<{
-  item: ReportItem
-}> = ({item}) => {
-  const {attestationData} = useAttestationData()
+const ReportItemFieldRow: React.FC<{
+  field: ReportItemField
+  value: unknown
+}> = ({field, value}) => {
+  if (value === undefined || value === null || value === 'N/A') {
+    return null
+  }
+  const valueString =
+    typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)
 
-  // Collect all field values for curl request
-  const fieldValues: Record<string, unknown> = {}
-  let quoteValue: string | undefined
-
-  if (item.fields) {
-    for (const f of item.fields) {
-      const obj = attestationData.find((o) => o.id === f.objectId)
-      const value = obj?.fields?.[f.field]
-      if (value !== undefined && value !== null) {
-        fieldValues[f.field] = value
-        // Track quote value for URL building
-        if (f.field === 'intel_attestation_report') {
-          quoteValue = String(value)
-        }
-      }
-    }
+  if (field.copyable) {
+    return (
+      <CopyableField
+        label={field.label ?? field.field}
+        value={valueString}
+        isJson={field.isJson}
+        isCode={field.isCode}
+        truncate={field.truncate}
+      />
+    )
   }
 
   return (
-    <div className="pt-2 space-y-3">
-      {/* Intro text */}
+    <div className="space-y-1">
+      <p className="block font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+        {field.label ?? field.field}
+      </p>
+      <div className="rounded-[4px] border border-white/10 bg-[var(--surface-trust-path)] px-2 py-1.5 text-white/85">
+        {valueString.startsWith('https://') ? (
+          <a
+            href={valueString}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block break-all text-xs text-phala-blue-300 underline transition-colors hover:text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {valueString}
+          </a>
+        ) : (
+          <p className="line-clamp-3 break-all text-xs">{valueString}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const ReportItemBodySections: React.FC<{
+  item: ReportItem
+  compactSpacing?: boolean
+}> = ({item, compactSpacing = false}) => {
+  const {attestationData} = useAttestationData()
+  const {fieldValues, quoteValue} = collectReportItemFields(
+    item.fields,
+    attestationData,
+  )
+
+  return (
+    <div className={compactSpacing ? 'space-y-2 px-3 py-2' : 'pt-2 space-y-3'}>
       <p className="text-xs italic leading-relaxed text-foreground/60">
         {item.intro}
       </p>
 
-      {/* Links section */}
       {item.links && item.links.length > 0 && (
         <div className="flex flex-col items-start gap-1">
-          {item.links.map((link, index) => (
+          {item.links.map((link) => (
             <ReportLink
-              key={`${item.id}-link-${index}`}
+              key={`${item.id}-${link.text}-${link.url}`}
               link={link}
               quoteValue={quoteValue}
             />
@@ -403,62 +349,18 @@ const CardContent: React.FC<{
         </div>
       )}
 
-      {/* Fields section */}
       {item.fields && item.fields.length > 0 && (
-        <div className="pt-1 space-y-3">
-          {item.fields.map((f) => {
-            const value = fieldValues[f.field]
-            if (value === undefined || value === null || value === 'N/A') {
-              return null
-            }
-
-            const valueString =
-              typeof value === 'object'
-                ? JSON.stringify(value, null, 2)
-                : String(value)
-
-            if (f.copyable) {
-              return (
-                <CopyableField
-                  key={`${f.objectId}-${f.field}`}
-                  label={f.label ?? f.field}
-                  value={valueString}
-                  isJson={f.isJson}
-                  isCode={f.isCode}
-                  truncate={f.truncate}
-                />
-              )
-            }
-
-            return (
-              <div key={`${f.objectId}-${f.field}`} className="space-y-1">
-                <p className="block font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                  {f.label ?? f.field}
-                </p>
-                <div className="rounded-[4px] bg-[var(--surface-trust-path)] text-white/85 px-2 py-1.5 border border-white/10">
-                  {valueString.startsWith('https://') ? (
-                    <a
-                      href={valueString}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="block break-all text-xs text-phala-blue-300 underline hover:text-white transition-colors"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {valueString}
-                    </a>
-                  ) : (
-                    <p className="line-clamp-3 break-all text-xs">
-                      {valueString}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )
-          })}
+        <div className={compactSpacing ? 'space-y-2' : 'pt-1 space-y-3'}>
+          {item.fields.map((field) => (
+            <ReportItemFieldRow
+              key={`${field.objectId}-${field.field}`}
+              field={field}
+              value={fieldValues[field.field]}
+            />
+          ))}
         </div>
       )}
 
-      {/* CURL request section */}
       {item.curlRequest && (
         <CurlRequestDisplay
           curlRequest={item.curlRequest}
@@ -469,27 +371,8 @@ const CardContent: React.FC<{
   )
 }
 
-// Shared card content component - using report view's original style
 export const ReportItemContent: React.FC<{item: ReportItem}> = ({item}) => {
   const {attestationData} = useAttestationData()
-
-  // Collect field values and quote value
-  const fieldValues: Record<string, unknown> = {}
-  let quoteValue: string | undefined
-
-  if (item.fields) {
-    for (const f of item.fields) {
-      const obj = attestationData.find((o) => o.id === f.objectId)
-      const value = obj?.fields?.[f.field]
-      if (value !== undefined && value !== null) {
-        fieldValues[f.field] = value
-        if (f.field === 'intel_attestation_report') {
-          quoteValue = String(value)
-        }
-      }
-    }
-  }
-
   const icons = item.vendorIcon ? getVendorIconSrc(item.vendorIcon) : null
   const showItaBadge = shouldShowItaCertifiedBadge(item.id, attestationData)
   const theme = getCardTheme(item)
@@ -524,96 +407,11 @@ export const ReportItemContent: React.FC<{item: ReportItem}> = ({item}) => {
         </div>
       </div>
 
-      <div className="space-y-2 px-3 py-2">
-        <p className="text-xs italic leading-relaxed text-foreground/60">
-          {item.intro}
-        </p>
-
-        {/* Links */}
-        {item.links && item.links.length > 0 && (
-          <div className="flex flex-col items-start gap-1">
-            {item.links.map((link, index) => (
-              <ReportLink
-                key={`${item.id}-link-${index}`}
-                link={link}
-                quoteValue={quoteValue}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Dynamic field rendering */}
-        {item.fields && item.fields.length > 0 && (
-          <div className="space-y-2">
-            {item.fields.map((f) => {
-              const value = fieldValues[f.field]
-              if (value === undefined || value === null || value === 'N/A') {
-                return null
-              }
-
-              const valueString =
-                typeof value === 'object'
-                  ? JSON.stringify(value, null, 2)
-                  : String(value)
-
-              if (f.copyable) {
-                return (
-                  <CopyableField
-                    key={`${f.objectId}-${f.field}`}
-                    label={f.label ?? f.field}
-                    value={valueString}
-                    isJson={f.isJson}
-                    isCode={f.isCode}
-                    truncate={f.truncate}
-                  />
-                )
-              }
-
-              return (
-                <div key={`${f.objectId}-${f.field}`} className="space-y-1">
-                  <p className="block font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                    {f.label ?? f.field}
-                  </p>
-                  <div className="rounded-[4px] bg-[var(--surface-trust-path)] text-white/85 px-2 py-1.5 border border-white/10">
-                    {valueString.startsWith('https://') ? (
-                      <a
-                        href={valueString}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block break-all text-xs text-phala-blue-300 underline hover:text-white transition-colors"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {valueString}
-                      </a>
-                    ) : (
-                      <p className="line-clamp-3 break-all text-xs">
-                        {valueString}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {/* CURL request */}
-        {item.curlRequest && (
-          <CurlRequestDisplay
-            curlRequest={item.curlRequest}
-            fieldValues={fieldValues}
-          />
-        )}
-      </div>
+      <ReportItemBodySections item={item} compactSpacing />
     </div>
   )
 }
 
-// Verification bookmark tab — sticks UP from the top-right of the card like a
-// real folder/file tab. It's a sibling above the card (not inside it), so the
-// area to its left is the panel background (transparent against the panel),
-// not the card's kind tint. -mb-px overlaps the card's top border by 1px so
-// the tab and the card read as one connected shape.
 const VerificationEyebrow: React.FC<{title: string}> = ({title}) => (
   <div className="relative z-10 -mb-px flex justify-end">
     <div className="inline-flex w-fit items-center gap-1.5 rounded-t-[6px] border border-b-0 border-black/15 bg-card px-2.5 py-1.5">
@@ -627,14 +425,63 @@ const VerificationEyebrow: React.FC<{title: string}> = ({title}) => (
   </div>
 )
 
-// Unified Report Item Card - supports both collapsible and expanded modes
+const CollapsibleReportCard: React.FC<{
+  item: ReportItem
+  defaultExpanded: boolean
+  showContent: boolean
+  sectionTitle?: string
+}> = ({item, defaultExpanded, showContent, sectionTitle}) => {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded)
+  const [syncedDefault, setSyncedDefault] = useState(defaultExpanded)
+
+  if (defaultExpanded !== syncedDefault) {
+    setSyncedDefault(defaultExpanded)
+    setIsExpanded(defaultExpanded)
+  }
+
+  const theme = getCardTheme(item)
+  return (
+    <div>
+      {sectionTitle && <VerificationEyebrow title={sectionTitle} />}
+      <div
+        className={cn(
+          'relative w-full overflow-hidden rounded-[4px] border text-left transition-colors duration-200 hover:border-muted-foreground/30',
+          theme.card,
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          onClick={() => {
+            if (showContent) setIsExpanded((prev) => !prev)
+          }}
+          className={cn(
+            'dark block w-full cursor-pointer border-b border-black/10 px-3 py-2 text-left',
+            theme.title,
+          )}
+        >
+          <CardHeader
+            item={item}
+            showChevron={showContent}
+            isExpanded={isExpanded}
+          />
+        </button>
+        {showContent && isExpanded && (
+          <div className="p-3">
+            <ReportItemBodySections item={item} />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export const ReportItemCard: React.FC<{
   item: ReportItem
   collapsible?: boolean
   defaultExpanded?: boolean
   showContent?: boolean
   selectable?: boolean
-  /** When set, renders a "✓ {title} VERIFIED" eyebrow at the top of the card. */
   sectionTitle?: string
 }> = ({
   item,
@@ -644,105 +491,59 @@ export const ReportItemCard: React.FC<{
   selectable = false,
   sectionTitle,
 }) => {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const {selectedObjectId, setSelectedObjectId} = useAttestationData()
 
-  // Sync isExpanded state when defaultExpanded prop changes
-  useEffect(() => {
-    setIsExpanded(defaultExpanded)
-  }, [defaultExpanded])
-  const isSelected = selectable && selectedObjectId === item.id
-
-  const handleClick = (e: React.MouseEvent | React.KeyboardEvent) => {
-    if (selectable) {
-      e.stopPropagation()
-      setSelectedObjectId(isSelected ? null : item.id)
-    } else if (collapsible && showContent) {
-      setIsExpanded(!isExpanded)
-    }
-  }
-
-  const shouldShowContent = showContent && (isExpanded || !collapsible)
-
-  const theme = getCardTheme(item)
-
-  // For collapsible mode - always show title row with chevron, content conditionally
   if (collapsible) {
     return (
-      <div>
-        {sectionTitle && <VerificationEyebrow title={sectionTitle} />}
-        <div
-          className={cn(
-            'w-full overflow-hidden rounded-[4px] border text-left transition-all duration-200',
-            theme.card,
-            'hover:border-muted-foreground/30 cursor-pointer',
-          )}
-          onClick={handleClick}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              handleClick(e)
-            }
-          }}
-          role="button"
-          tabIndex={0}
-        >
-          <div
-            className={cn(
-              'dark px-3 py-2 border-b border-black/10',
-              theme.title,
-            )}
-          >
-            <CardHeader
-              item={item}
-              showChevron={showContent}
-              isExpanded={isExpanded}
-            />
-          </div>
-          {shouldShowContent && (
-            <div className="p-3">
-              <CardContent item={item} />
-            </div>
-          )}
-        </div>
-      </div>
+      <CollapsibleReportCard
+        item={item}
+        defaultExpanded={defaultExpanded}
+        showContent={showContent}
+        sectionTitle={sectionTitle}
+      />
     )
   }
 
-  // For non-collapsible mode (report view style)
-  // Use div instead of button to avoid nesting button elements (CopyButton inside)
+  const isSelected = selectable && selectedObjectId === item.id
+  const theme = getCardTheme(item)
+  const borderClass = isSelected
+    ? 'border-primary shadow-[0_0_0_1px_var(--primary)]'
+    : selectable
+      ? 'border-border hover:border-foreground/40'
+      : 'border-border'
+
   return (
     <div>
       {sectionTitle && <VerificationEyebrow title={sectionTitle} />}
       <div
         className={cn(
-          'w-full overflow-hidden rounded-[4px] border text-left transition-all duration-200',
+          'relative w-full overflow-hidden rounded-[4px] border text-left transition-colors duration-200',
           theme.card,
-          selectable && isSelected && 'border-primary ring-2 ring-primary/30',
-          selectable &&
-            !isSelected &&
-            'border-border hover:border-muted-foreground/30 cursor-pointer',
-          !selectable && 'border-border',
+          borderClass,
         )}
-        onClick={selectable ? handleClick : undefined}
-        onKeyDown={
-          selectable
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  handleClick(e)
-                }
-              }
-            : undefined
-        }
-        role={selectable ? 'button' : undefined}
-        tabIndex={selectable ? 0 : undefined}
       >
-        <ReportItemContent item={item} />
+        {selectable && (
+          <button
+            type="button"
+            aria-pressed={isSelected}
+            aria-label={`Inspect ${item.title}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              setSelectedObjectId(isSelected ? null : item.id)
+            }}
+            className="absolute inset-0 z-0 cursor-pointer rounded-[4px] focus-visible:outline-2 focus-visible:outline-primary"
+          />
+        )}
+        <div
+          className={
+            selectable
+              ? 'relative z-10 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto'
+              : undefined
+          }
+        >
+          <ReportItemContent item={item} />
+        </div>
       </div>
     </div>
   )
 }
-
-// Legacy alias for backward compatibility
-export const CollapsibleReportItemCard = ReportItemCard
