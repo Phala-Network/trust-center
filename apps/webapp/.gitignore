@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 *.local.*
+
+# Next.js 16.5+ auto-generated agent rules
+/AGENTS.md
