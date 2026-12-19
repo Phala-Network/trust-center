@@ -13,21 +13,19 @@ import {useDstackVersions} from '@/lib/queries'
 export function AppFilters({username}: {username?: string} = {}) {
   const [, startTransition] = useTransition()
 
-  const [
-    {keyword, dstackVersions: selectedVersions},
-    setQuery,
-  ] = useQueryStates(
-    {
-      keyword: parseAsString.withDefault(''),
-      dstackVersions: parseAsArrayOf(parseAsString).withDefault([]),
-    },
-    {
-      // shallow: true (default) only updates URL without triggering server re-render
-      // This allows client-side react-query to handle filtering without page refresh
-      // Pass startTransition for non-blocking UI updates
-      startTransition,
-    },
-  )
+  const [{keyword, dstackVersions: selectedVersions}, setQuery] =
+    useQueryStates(
+      {
+        keyword: parseAsString.withDefault(''),
+        dstackVersions: parseAsArrayOf(parseAsString).withDefault([]),
+      },
+      {
+        // shallow: true (default) only updates URL without triggering server re-render
+        // This allows client-side react-query to handle filtering without page refresh
+        // Pass startTransition for non-blocking UI updates
+        startTransition,
+      },
+    )
 
   // Fetch dstack versions with react-query (filtered by username if on user page)
   const {data: dstackVersions = []} = useDstackVersions({
@@ -73,12 +71,12 @@ export function AppFilters({username}: {username?: string} = {}) {
   }
 
   const clearSearch = () => {
+    debouncedSetQuery.cancel()
     setSearchValue('')
     setQuery({keyword: null})
   }
 
-  const hasActiveFilters =
-    keyword || selectedVersions.length > 0
+  const hasActiveFilters = keyword || selectedVersions.length > 0
 
   return (
     <div className="w-full space-y-6">
@@ -136,7 +134,7 @@ export function AppFilters({username}: {username?: string} = {}) {
             {dstackVersions.map((item) => (
               <label
                 key={item.version}
-                className="inline-flex items-center gap-2 bg-card border border-border rounded-[4px] px-3 py-2 cursor-pointer hover:bg-accent hover:border-accent-foreground/20 transition-colors has-[:checked]:bg-primary/10 has-[:checked]:border-primary has-[:checked]:text-primary"
+                className="inline-flex items-center gap-2 bg-card border border-border rounded-[4px] px-3 py-2 cursor-pointer hover:bg-accent hover:border-accent-foreground/20 transition-colors has-[:checked]:bg-primary/15 has-[:checked]:border-primary-700 has-[:checked]:text-primary-900 dark:has-[:checked]:border-primary dark:has-[:checked]:text-primary"
               >
                 <Checkbox
                   id={item.version}
@@ -155,7 +153,6 @@ export function AppFilters({username}: {username?: string} = {}) {
           </div>
         </div>
       )}
-
     </div>
   )
 }
