@@ -87,7 +87,9 @@ export default function Header() {
         return
       }
       e.preventDefault()
-      searchInputRef.current?.focus()
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus()
+      })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

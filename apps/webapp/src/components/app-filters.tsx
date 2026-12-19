@@ -77,7 +77,9 @@ export function AppFilters({
         return
       }
       e.preventDefault()
-      inputRef.current?.focus()
+      requestAnimationFrame(() => {
+        inputRef.current?.focus()
+      })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
