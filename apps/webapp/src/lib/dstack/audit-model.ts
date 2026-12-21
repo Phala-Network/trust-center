@@ -24,12 +24,7 @@ export type AuditLayerId =
   | 'K'
   | 'L'
 
-export type AuditItemState =
-  | 'verified'
-  | 'failed'
-  | 'warning'
-  | 'todo'
-  | 'na'
+export type AuditItemState = 'verified' | 'failed' | 'warning' | 'todo' | 'na'
 
 export interface AuditChecklistItem {
   id: string
@@ -73,7 +68,9 @@ export function buildAuditChecklist(
 
   const composeEvent = primary?.eventLog.find((e) => e.event === 'compose-hash')
   const appIdEvent = primary?.eventLog.find((e) => e.event === 'app-id')
-  const osImageEvent = primary?.eventLog.find((e) => e.event === 'os-image-hash')
+  const osImageEvent = primary?.eventLog.find(
+    (e) => e.event === 'os-image-hash',
+  )
   const composeHash =
     primary?.tcbInfo?.composeHash ?? composeEvent?.event_payload ?? null
 
@@ -81,7 +78,8 @@ export function buildAuditChecklist(
     {
       id: 'A',
       title: 'A · Transport & Domain Control',
-      description: 'TLS termination, ACME account key binding, CAA, and CT logs.',
+      description:
+        'TLS termination, ACME account key binding, CAA, and CT logs.',
       items: [
         {
           id: 'A1',
@@ -97,8 +95,7 @@ export function buildAuditChecklist(
           layer: 'A',
           title: 'TEE-controlled ACME key',
           state: snapshot.summary.success ? 'verified' : 'warning',
-          summary:
-            'Gateway ACME account key is attested inside the TEE.',
+          summary: 'Gateway ACME account key is attested inside the TEE.',
         },
         {
           id: 'A3',
@@ -149,7 +146,8 @@ export function buildAuditChecklist(
     {
       id: 'B',
       title: 'B · Silicon Hardware Attestation',
-      description: 'Intel TDX / AMD SEV-SNP quote verification and debug flags.',
+      description:
+        'Intel TDX / AMD SEV-SNP quote verification and debug flags.',
       items: [
         {
           id: 'B1',
@@ -288,9 +286,10 @@ export function buildAuditChecklist(
           summary: live.d4aComposeHash
             ? `SHA-256(app_compose) ${live.d4aComposeHash.matches ? 'matches' : 'does not match'} attested compose hash.`
             : composeHash
-              ? `Attested compose hash: ${composeHash}`
+              ? 'Attested compose hash recorded in snapshot.'
               : 'No app_compose payload included in snapshot.',
-          evidence: live.d4aComposeHash?.calculatedHash ?? composeHash ?? undefined,
+          evidence:
+            live.d4aComposeHash?.calculatedHash ?? composeHash ?? undefined,
         },
       ],
     },
@@ -313,13 +312,16 @@ export function buildAuditChecklist(
     {
       id: 'F',
       title: 'F · On-Chain Governance & Policy',
-      description: 'DstackApp / split policy contract and compose hash registry.',
+      description:
+        'DstackApp / split policy contract and compose hash registry.',
       items: [
         {
           id: 'F1',
           layer: 'F',
           title: 'Governance / policy contract',
-          state: snapshot.contractFacts?.contractAddress ? 'verified' : 'warning',
+          state: snapshot.contractFacts?.contractAddress
+            ? 'verified'
+            : 'warning',
           summary: snapshot.contractFacts?.policyContractAddress
             ? `Split policy contract ${snapshot.contractFacts.policyContractAddress} (chain ${snapshot.contractFacts.policyChainId ?? snapshot.contractFacts.chainId ?? 'unknown'}).`
             : snapshot.contractFacts?.contractAddress
@@ -427,8 +429,7 @@ export function buildAuditChecklist(
           layer: 'K',
           title: 'Device reference values',
           state: 'todo',
-          summary:
-            'Inspect hardware device measurements in Reference Values.',
+          summary: 'Inspect hardware device measurements in Reference Values.',
           referenceUrl: devicesReferenceUrl(),
         },
       ],

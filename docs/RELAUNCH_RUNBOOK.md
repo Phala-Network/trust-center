@@ -1,6 +1,6 @@
 # Trust Center Relaunch & Legacy Purge Runbook
 
-This runbook describes the ordered steps to relaunch Phala Trust Center with private R2 storage, opt-in TCB info filtering, the modern verifier (`dstack-verifier:0.6.6`), and the Verify + Audit Checklist (A–L) UI.
+This runbook describes the ordered steps to relaunch Phala Trust Center with private R2 storage, opt-in TCB info filtering, the modern verifier (`dstack-verifier:0.6.8`), and the Verify + Audit Checklist (A–L) UI.
 
 No new PostgreSQL Drizzle migrations are required for this release (`apps` and `verification_tasks` keep the `0000`–`0008` schema; `flag_public_tcbinfo` is folded into `apps.is_public`, and `v2` report snapshots are stored inside the private R2 JSON payload).
 
@@ -40,7 +40,7 @@ No new PostgreSQL Drizzle migrations are required for this release (`apps` and `
 
 ## 3. Deploy Verifier & Server
 
-1. Pull and start `dstack-verifier:0.6.6` (pinned digest in `compose.yml`) alongside `server` and `redis`.
+1. Pull and start `dstack-verifier:0.6.8` (pinned digest in `compose.yml`) alongside `server` and `redis`.
 2. Trigger initial sync (or wait for cron ticks) against `/api/v1/trust-center/apps` and `/api/v1/trust-center/profiles`.
 3. Confirm only `listed = true` and `flag_public_tcbinfo = true` apps are persisted with `is_public = true`, queued, and verified with `v2` snapshots in R2.
 

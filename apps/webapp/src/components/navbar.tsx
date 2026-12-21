@@ -40,7 +40,8 @@ import {
   X,
 } from 'lucide-react'
 import type {ComponentType} from 'react'
-import {useState} from 'react'
+import Link from 'next/link'
+import {useEffect, useState} from 'react'
 
 import {Button} from '@/components/ui/button'
 import {
@@ -931,29 +932,45 @@ function HiddenNavigation() {
 const PhalaNavbar = () => {
   const [open, setOpen] = useState(false)
   const [submenu, setSubmenu] = useState<MegaMenuConfig['key'] | null>(null)
+  const [menuValue, setMenuValue] = useState('')
+
+  useEffect(() => {
+    if (!menuValue) return
+    const handleScroll = () => setMenuValue('')
+    window.addEventListener('scroll', handleScroll, {passive: true})
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [menuValue])
 
   const activeMobileMenu = navigationMenuItems.find(
     (item) => item.key === submenu,
   )
 
   return (
-    <section className="v3-chrome fixed inset-x-0 top-0 z-50 bg-background">
+    <section className="v3-chrome fixed inset-x-0 top-0 z-50 border-b border-border/60 bg-background">
       <HiddenNavigation />
 
       <div className="mx-auto max-w-[1920px] px-5 sm:px-8">
-        <NavigationMenu className="min-w-full [&>div:last-child]:left-auto">
+        <NavigationMenu
+          value={menuValue}
+          onValueChange={setMenuValue}
+          className="min-w-full [&>div:last-child]:left-1/2 [&>div:last-child]:-translate-x-1/2"
+        >
           <div className="flex min-h-[72px] w-full items-center justify-between gap-3 py-2">
-            <a href="/" className="flex items-center gap-3">
-              <img src="/logo.svg" className="h-9 w-auto" alt="Phala Network" />
-              <span className="hidden h-6 w-px bg-border sm:block" />
-              <span className="hidden font-mono text-[11px] uppercase tracking-[.14em] text-foreground sm:inline">
+            <Link href="/" className="flex shrink-0 items-center gap-3">
+              <img
+                src="/logo.svg"
+                className="h-9 w-auto shrink-0"
+                alt="Phala Network"
+              />
+              <span className="hidden h-6 w-px shrink-0 bg-border sm:block" />
+              <span className="hidden whitespace-nowrap font-mono text-[11px] uppercase tracking-[.14em] text-foreground sm:inline">
                 Trust Center
               </span>
-            </a>
+            </Link>
 
-            <NavigationMenuList className="hidden gap-1 lg:flex">
+            <NavigationMenuList className="hidden gap-1 xl:flex">
               {navigationMenuItems.map((item) => (
-                <NavigationMenuItem key={item.key}>
+                <NavigationMenuItem key={item.key} value={item.key}>
                   <NavigationMenuTrigger>{item.label}</NavigationMenuTrigger>
                   <NavigationMenuContent className={menuShellClass}>
                     <MegaMenuPanel menu={item} />
@@ -972,7 +989,7 @@ const PhalaNavbar = () => {
               </NavigationMenuItem>
             </NavigationMenuList>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <Button
                 variant="ghost"
                 className="hidden h-9 px-4 text-[15px] md:inline-flex"
@@ -988,13 +1005,13 @@ const PhalaNavbar = () => {
               </Button>
               <Button
                 variant="ghost"
-                className="hidden h-9 bg-[#101310] px-4 text-[15px] text-white hover:bg-[#101310]/90 hover:text-white md:inline-flex"
+                className="hidden h-9 whitespace-nowrap bg-[#101310] px-4 text-[15px] text-white hover:bg-[#101310]/90 hover:text-white md:inline-flex"
                 asChild
               >
                 <a href="https://cloud.phala.com/login">Sign in</a>
               </Button>
               <Button
-                className="hidden h-9 px-5 text-[15px] md:inline-flex"
+                className="hidden h-9 whitespace-nowrap px-5 text-[15px] md:inline-flex"
                 asChild
               >
                 <a href="https://cloud.phala.com/register">Start building</a>
@@ -1003,7 +1020,7 @@ const PhalaNavbar = () => {
                 variant="outline"
                 size="icon"
                 aria-label="Main Menu"
-                className="lg:hidden"
+                className="xl:hidden"
                 onClick={() => {
                   if (open) {
                     setOpen(false)
@@ -1020,7 +1037,7 @@ const PhalaNavbar = () => {
           </div>
 
           {open && (
-            <div className="fixed inset-x-0 top-[72px] z-40 flex h-[calc(100vh-72px)] max-w-[100vw] flex-col overflow-auto overflow-x-hidden border-border border-t bg-background px-5 py-4 lg:hidden">
+            <div className="fixed inset-x-0 top-[72px] z-40 flex h-[calc(100vh-72px)] max-w-[100vw] flex-col overflow-auto overflow-x-hidden border-border border-t bg-background px-5 py-4 xl:hidden">
               {submenu === null ? (
                 <MobileRootMenu
                   onOpenSubmenu={setSubmenu}

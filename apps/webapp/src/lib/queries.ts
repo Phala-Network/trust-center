@@ -1,24 +1,29 @@
 'use client'
 
-import type {InfiniteData} from '@tanstack/react-query'
-import {useInfiniteQuery, useQuery} from '@tanstack/react-query'
+import {
+  type InfiniteData,
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query'
 
 import type {
   DstackVersionCount,
   FeaturedUserCount,
   PaginatedApps,
 } from './db-types'
+import {
+  type AppsQueryParams,
+  type DstackVersionsQueryParams,
+  normalizeAppsQueryParams,
+  normalizeDstackVersionsParams,
+  queryKeys,
+} from './query-keys'
 
-async function fetchApps(params: {
-  keyword?: string
-  appConfigType?: string
-  dstackVersions?: string[]
-  username?: string
-  sortBy?: 'appName' | 'taskCount' | 'lastCreated'
-  sortOrder?: 'asc' | 'desc'
-  page?: number
-  perPage?: number
-}): Promise<PaginatedApps> {
+async function fetchApps(
+  params: AppsQueryParams & {page?: number},
+  signal?: AbortSignal,
+): Promise<PaginatedApps> {
   const search = new URLSearchParams()
   if (params.keyword) search.set('keyword', params.keyword)
   if (params.appConfigType) search.set('appConfigType', params.appConfigType)
@@ -33,6 +38,7 @@ async function fetchApps(params: {
 
   const res = await fetch(`/api/apps?${search.toString()}`, {
     cache: 'no-store',
+    signal,
   })
   if (!res.ok) {
     throw new Error(`Failed to fetch apps: ${res.status}`)
@@ -40,17 +46,18 @@ async function fetchApps(params: {
   return res.json()
 }
 
-async function fetchDstackVersions(params?: {
-  keyword?: string
-  username?: string
-}): Promise<DstackVersionCount[]> {
+async function fetchDstackVersions(
+  params: DstackVersionsQueryParams,
+  signal?: AbortSignal,
+): Promise<DstackVersionCount[]> {
   const search = new URLSearchParams()
-  if (params?.keyword) search.set('keyword', params.keyword)
-  if (params?.username) search.set('username', params.username)
+  if (params.keyword) search.set('keyword', params.keyword)
+  if (params.username) search.set('username', params.username)
 
   const query = search.toString()
   const res = await fetch(`/api/dstack-versions${query ? `?${query}` : ''}`, {
     cache: 'no-store',
+    signal,
   })
   if (!res.ok) {
     throw new Error(`Failed to fetch dstack versions: ${res.status}`)
@@ -58,8 +65,8 @@ async function fetchDstackVersions(params?: {
   return res.json()
 }
 
-async function fetchUsers(): Promise<FeaturedUserCount[]> {
-  const res = await fetch('/api/users', {cache: 'no-store'})
+async function fetchUsers(signal?: AbortSignal): Promise<FeaturedUserCount[]> {
+  const res = await fetch('/api/users', {cache: 'no-store', signal})
   if (!res.ok) {
     throw new Error(`Failed to fetch users: ${res.status}`)
   }
@@ -67,49 +74,47 @@ async function fetchUsers(): Promise<FeaturedUserCount[]> {
 }
 
 export function useApps(
-  params?: {
-    keyword?: string
-    appConfigType?: string
-    dstackVersions?: string[]
-    username?: string
-    sortBy?: 'appName' | 'taskCount' | 'lastCreated'
-    sortOrder?: 'asc' | 'desc'
-    perPage?: number
-  },
+  params?: AppsQueryParams,
   options?: {
     placeholderData?: (
       previousData: InfiniteData<PaginatedApps, number> | undefined,
     ) => InfiniteData<PaginatedApps, number> | undefined
   },
 ) {
+  const normalized = normalizeAppsQueryParams(params)
   return useInfiniteQuery({
-    queryKey: ['apps', params],
-    queryFn: ({pageParam}: {pageParam: number}) =>
-      fetchApps({...params, page: pageParam, perPage: params?.perPage ?? 24}),
+    queryKey: queryKeys.apps(normalized),
+    queryFn: ({pageParam, signal}: {pageParam: number; signal: AbortSignal}) =>
+      fetchApps({...normalized, page: pageParam}, signal),
     getNextPageParam: (lastPage: PaginatedApps) => {
       return lastPage.hasMore ? lastPage.page + 1 : undefined
     },
     initialPageParam: 1,
+    staleTime: 60 * 1000,
     select: (data: InfiniteData<PaginatedApps, number>) => ({
       pages: data.pages,
       pageParams: data.pageParams,
       apps: data.pages.flatMap((page) => page.apps),
-      total: data.pages[0]?.total ?? 0,
+      total: Number(data.pages[0]?.total ?? 0),
     }),
     ...options,
   })
 }
 
-export function useDstackVersions(params?: {keyword?: string; username?: string}) {
+export function useDstackVersions(params?: DstackVersionsQueryParams) {
+  const normalized = normalizeDstackVersionsParams(params)
   return useQuery({
-    queryKey: ['dstack-versions', params],
-    queryFn: () => fetchDstackVersions(params),
+    queryKey: queryKeys.dstackVersions(normalized),
+    queryFn: ({signal}) => fetchDstackVersions(normalized, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
   })
 }
 
 export function useUsers() {
   return useQuery({
-    queryKey: ['users'],
-    queryFn: () => fetchUsers(),
+    queryKey: queryKeys.users(),
+    queryFn: ({signal}) => fetchUsers(signal),
+    staleTime: 5 * 60 * 1000,
   })
 }

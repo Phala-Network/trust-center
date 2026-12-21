@@ -14,6 +14,7 @@ import {
   type VerificationTaskStatus,
   verificationTasksTable,
 } from '@phala/trust-center-db'
+import {cache} from 'react'
 
 import {env} from '@/env'
 import type {
@@ -57,10 +58,12 @@ const db = createDbConnection(env.DATABASE_POSTGRES_URL)
 const AVATAR_BASE_URL = 'https://cloud-r2.phala.com'
 
 // Hidden apps are never served on any public route (fail-closed)
-const isHiddenApp = (app: {
-  deleted: boolean
-  isPublic: boolean
-}) => !app.isPublic || app.deleted
+const isHiddenApp = (app: {deleted: boolean; isPublic: boolean}) =>
+  !app.isPublic || app.deleted
+
+function escapeIlikePattern(raw: string): string {
+  return raw.trim().replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
 
 const appProfileTable = alias(profilesTable, 'app_profile')
 const workspaceProfileTable = alias(profilesTable, 'workspace_profile')
@@ -214,11 +217,15 @@ export async function getApps(params?: {
     )
   }
 
-  if (params?.keyword) {
+  const trimmedKeyword = params?.keyword?.trim()
+  if (trimmedKeyword) {
+    const likePattern = `%${escapeIlikePattern(trimmedKeyword)}%`
     appConditions.push(
       or(
-        sql`${appsTable.appName} ILIKE ${`%${params.keyword}%`}`,
-        sql`${appsTable.id} ILIKE ${`%${params.keyword}%`}`,
+        sql`${appsTable.appName} ILIKE ${likePattern} ESCAPE '\\'`,
+        sql`${appsTable.id} ILIKE ${likePattern} ESCAPE '\\'`,
+        sql`${appsTable.domain} ILIKE ${likePattern} ESCAPE '\\'`,
+        sql`${appsTable.contractAddress} ILIKE ${likePattern} ESCAPE '\\'`,
       )!,
     )
   }
@@ -259,16 +266,84 @@ export async function getApps(params?: {
   const perPage = params?.perPage ?? 24
   const offset = (page - 1) * perPage
 
-  const countResult = await db
-    .with(latestTasks)
-    .select({
-      count: sql<number>`count(distinct ${appsTable.id})`.as('count'),
-    })
-    .from(appsTable)
-    .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
-    .where(and(...appConditions))
+  const [countResult, results] = await Promise.all([
+    db
+      .with(latestTasks)
+      .select({
+        count: sql<number>`count(distinct ${appsTable.id})::int`.as('count'),
+      })
+      .from(appsTable)
+      .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
+      .where(and(...appConditions)),
+    db
+      .with(latestTasks)
+      .select(profileSelection)
+      .from(appsTable)
+      .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
+      .innerJoin(
+        verificationTasksTable,
+        and(
+          eq(verificationTasksTable.appId, latestTasks.appId),
+          eq(verificationTasksTable.createdAt, latestTasks.maxCreatedAt),
+        ),
+      )
+      .leftJoin(
+        appProfileTable,
+        and(
+          eq(appProfileTable.entityType, 'app'),
+          eq(appProfileTable.entityId, appsTable.profileId),
+        ),
+      )
+      .leftJoin(
+        workspaceProfileTable,
+        and(
+          eq(workspaceProfileTable.entityType, 'workspace'),
+          eq(workspaceProfileTable.entityId, appsTable.workspaceId),
+        ),
+      )
+      .where(and(...appConditions))
+      .orderBy(
+        ...(() => {
+          if (!params?.username) {
+            return [
+              sql`CASE
+                WHEN ${appsTable.customUser} IS NOT NULL THEN 0
+                WHEN ${workspaceProfileTable.displayName} IS NOT NULL THEN 1
+                WHEN ${appProfileTable.displayName} IS NOT NULL THEN 2
+                ELSE 3
+              END`,
+              desc(verificationTasksTable.createdAt),
+              appsTable.id,
+            ]
+          } else {
+            const sortBy = params?.sortBy || 'appName'
+            const sortOrder = params?.sortOrder || 'asc'
 
-  const total = countResult[0]?.count || 0
+            const primarySort = (() => {
+              switch (sortBy) {
+                case 'appName':
+                  return sortOrder === 'asc'
+                    ? sql`lower(${appsTable.appName})`
+                    : desc(sql`lower(${appsTable.appName})`)
+                case 'taskCount':
+                case 'lastCreated':
+                  return sortOrder === 'asc'
+                    ? verificationTasksTable.createdAt
+                    : desc(verificationTasksTable.createdAt)
+                default:
+                  return desc(verificationTasksTable.createdAt)
+              }
+            })()
+
+            return [primarySort, appsTable.id]
+          }
+        })(),
+      )
+      .limit(perPage)
+      .offset(offset),
+  ])
+
+  const total = Number(countResult[0]?.count ?? 0)
 
   if (total === 0) {
     return {
@@ -279,73 +354,6 @@ export async function getApps(params?: {
       hasMore: false,
     }
   }
-
-  const results = await db
-    .with(latestTasks)
-    .select(profileSelection)
-    .from(appsTable)
-    .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
-    .innerJoin(
-      verificationTasksTable,
-      and(
-        eq(verificationTasksTable.appId, latestTasks.appId),
-        eq(verificationTasksTable.createdAt, latestTasks.maxCreatedAt),
-      ),
-    )
-    .leftJoin(
-      appProfileTable,
-      and(
-        eq(appProfileTable.entityType, 'app'),
-        eq(appProfileTable.entityId, appsTable.profileId),
-      ),
-    )
-    .leftJoin(
-      workspaceProfileTable,
-      and(
-        eq(workspaceProfileTable.entityType, 'workspace'),
-        eq(workspaceProfileTable.entityId, appsTable.workspaceId),
-      ),
-    )
-    .where(and(...appConditions))
-    .orderBy(
-      ...(() => {
-        if (!params?.username) {
-          return [
-            sql`CASE
-              WHEN ${appsTable.customUser} IS NOT NULL THEN 0
-              WHEN ${workspaceProfileTable.displayName} IS NOT NULL THEN 1
-              WHEN ${appProfileTable.displayName} IS NOT NULL THEN 2
-              ELSE 3
-            END`,
-            desc(verificationTasksTable.createdAt),
-            appsTable.id,
-          ]
-        } else {
-          const sortBy = params?.sortBy || 'appName'
-          const sortOrder = params?.sortOrder || 'asc'
-
-          const primarySort = (() => {
-            switch (sortBy) {
-              case 'appName':
-                return sortOrder === 'asc'
-                  ? sql`lower(${appsTable.appName})`
-                  : desc(sql`lower(${appsTable.appName})`)
-              case 'taskCount':
-              case 'lastCreated':
-                return sortOrder === 'asc'
-                  ? verificationTasksTable.createdAt
-                  : desc(verificationTasksTable.createdAt)
-              default:
-                return desc(verificationTasksTable.createdAt)
-            }
-          })()
-
-          return [primarySort, appsTable.id]
-        }
-      })(),
-    )
-    .limit(perPage)
-    .offset(offset)
 
   const apps = results.map(resultToAppWithTask)
   const hasMore = offset + apps.length < total
@@ -382,11 +390,15 @@ export async function getDstackVersions(params?: {
     sql`${appsTable.dstackVersion} IS NOT NULL`,
   ]
 
-  if (params?.keyword) {
+  const trimmedVerKeyword = params?.keyword?.trim()
+  if (trimmedVerKeyword) {
+    const likePattern = `%${escapeIlikePattern(trimmedVerKeyword)}%`
     conditions.push(
       or(
-        sql`${appsTable.appName} ILIKE ${`%${params.keyword}%`}`,
-        sql`${appsTable.id} ILIKE ${`%${params.keyword}%`}`,
+        sql`${appsTable.appName} ILIKE ${likePattern} ESCAPE '\\'`,
+        sql`${appsTable.id} ILIKE ${likePattern} ESCAPE '\\'`,
+        sql`${appsTable.domain} ILIKE ${likePattern} ESCAPE '\\'`,
+        sql`${appsTable.contractAddress} ILIKE ${likePattern} ESCAPE '\\'`,
       )!,
     )
   }
@@ -406,7 +418,7 @@ export async function getDstackVersions(params?: {
     .with(latestTasks)
     .select({
       version: appsTable.dstackVersion,
-      count: sql<number>`count(distinct ${appsTable.id})`.as('count'),
+      count: sql<number>`count(distinct ${appsTable.id})::int`.as('count'),
     })
     .from(appsTable)
     .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
@@ -420,7 +432,9 @@ export async function getDstackVersions(params?: {
   }))
 }
 
-export async function getUsers(): Promise<FeaturedUserCount[]> {
+export const getUsers = cache(async function getUsers(): Promise<
+  FeaturedUserCount[]
+> {
   const latestTasks = db.$with('latest_tasks').as(
     db
       .select({
@@ -448,7 +462,9 @@ export async function getUsers(): Promise<FeaturedUserCount[]> {
           .with(latestTasks)
           .select({
             customUser: appsTable.customUser,
-            count: sql<number>`count(distinct ${appsTable.id})`.as('count'),
+            count: sql<number>`count(distinct ${appsTable.id})::int`.as(
+              'count',
+            ),
           })
           .from(appsTable)
           .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
@@ -471,7 +487,9 @@ export async function getUsers(): Promise<FeaturedUserCount[]> {
           .with(latestTasks)
           .select({
             workspaceId: appsTable.workspaceId,
-            count: sql<number>`count(distinct ${appsTable.id})`.as('count'),
+            count: sql<number>`count(distinct ${appsTable.id})::int`.as(
+              'count',
+            ),
           })
           .from(appsTable)
           .innerJoin(latestTasks, eq(appsTable.id, latestTasks.appId))
@@ -574,9 +592,11 @@ export async function getUsers(): Promise<FeaturedUserCount[]> {
   }
 
   return owners
-}
+})
 
-export async function getApp(appId: string): Promise<AppWithTask | null> {
+export const getApp = cache(async function getApp(
+  appId: string,
+): Promise<AppWithTask | null> {
   const results = await db
     .select(profileSelection)
     .from(appsTable)
@@ -611,7 +631,7 @@ export async function getApp(appId: string): Promise<AppWithTask | null> {
   }
 
   return resultToAppWithTask(result)
-}
+})
 
 export async function getTaskById(taskId: string): Promise<AppWithTask | null> {
   const task = await db
@@ -808,45 +828,45 @@ export async function getTaskApiInfoById(
 }
 
 export async function getLandingStats(): Promise<LandingStats> {
-  const [appsRow] = await db
-    .select({count: sql<number>`count(distinct ${appsTable.id})`})
-    .from(appsTable)
-    .innerJoin(
-      verificationTasksTable,
-      eq(verificationTasksTable.appId, appsTable.id),
-    )
-    .where(
-      and(
-        eq(appsTable.isPublic, true),
-        eq(appsTable.deleted, false),
-        eq(verificationTasksTable.status, 'completed'),
+  const [[appsRow], [tasksRow], [versionsRow]] = await Promise.all([
+    db
+      .select({count: sql<number>`count(distinct ${appsTable.id})::int`})
+      .from(appsTable)
+      .innerJoin(
+        verificationTasksTable,
+        eq(verificationTasksTable.appId, appsTable.id),
+      )
+      .where(
+        and(
+          eq(appsTable.isPublic, true),
+          eq(appsTable.deleted, false),
+          eq(verificationTasksTable.status, 'completed'),
+        ),
       ),
-    )
-
-  const [tasksRow] = await db
-    .select({count: sql<number>`count(*)`})
-    .from(verificationTasksTable)
-    .innerJoin(appsTable, eq(verificationTasksTable.appId, appsTable.id))
-    .where(
-      and(
-        eq(appsTable.isPublic, true),
-        eq(appsTable.deleted, false),
-        eq(verificationTasksTable.status, 'completed'),
+    db
+      .select({count: sql<number>`count(*)::int`})
+      .from(verificationTasksTable)
+      .innerJoin(appsTable, eq(verificationTasksTable.appId, appsTable.id))
+      .where(
+        and(
+          eq(appsTable.isPublic, true),
+          eq(appsTable.deleted, false),
+          eq(verificationTasksTable.status, 'completed'),
+        ),
       ),
-    )
-
-  const [versionsRow] = await db
-    .select({
-      count: sql<number>`count(distinct ${appsTable.dstackVersion})`,
-    })
-    .from(appsTable)
-    .where(
-      and(
-        eq(appsTable.isPublic, true),
-        eq(appsTable.deleted, false),
-        sql`${appsTable.dstackVersion} IS NOT NULL`,
+    db
+      .select({
+        count: sql<number>`count(distinct ${appsTable.dstackVersion})::int`,
+      })
+      .from(appsTable)
+      .where(
+        and(
+          eq(appsTable.isPublic, true),
+          eq(appsTable.deleted, false),
+          sql`${appsTable.dstackVersion} IS NOT NULL`,
+        ),
       ),
-    )
+  ])
 
   return {
     verifiedApps: Number(appsRow?.count ?? 0),

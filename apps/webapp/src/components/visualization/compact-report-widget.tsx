@@ -1,5 +1,7 @@
 'use client'
 
+import type {TrustReportSnapshotV2} from '@phala/dstack-verifier'
+
 import {useAtom} from 'jotai'
 import type React from 'react'
 
@@ -170,29 +172,107 @@ const TrustSection: React.FC<{
   )
 }
 
+function resolveCompactConfig(config: CompactReportWidgetConfig) {
+  return {
+    showAttributes: config.showAttributes ?? DEFAULT_CONFIG.showAttributes,
+    defaultExpanded: config.defaultExpanded ?? DEFAULT_CONFIG.defaultExpanded,
+    showSectionContent:
+      config.showSectionContent ?? DEFAULT_CONFIG.showSectionContent,
+    embedded: config.embedded ?? DEFAULT_CONFIG.embedded,
+    darkMode: config.darkMode ?? DEFAULT_CONFIG.darkMode,
+    showBranding: config.showBranding ?? DEFAULT_CONFIG.showBranding,
+    showAppInfo: config.showAppInfo ?? DEFAULT_CONFIG.showAppInfo,
+    showTrustCenterButton:
+      config.showTrustCenterButton ?? DEFAULT_CONFIG.showTrustCenterButton,
+    appId: config.appId,
+    taskId: config.taskId,
+    sections: {
+      hardware: config.sections?.hardware ?? DEFAULT_CONFIG.sections.hardware,
+      sourceCode:
+        config.sections?.sourceCode ?? DEFAULT_CONFIG.sections.sourceCode,
+      zeroTrust:
+        config.sections?.zeroTrust ?? DEFAULT_CONFIG.sections.zeroTrust,
+      os: config.sections?.os ?? DEFAULT_CONFIG.sections.os,
+      authority:
+        config.sections?.authority ?? DEFAULT_CONFIG.sections.authority,
+    },
+  }
+}
+
+function V2CompactSections({
+  reportV2,
+  sections,
+  showSectionContent,
+}: {
+  reportV2: TrustReportSnapshotV2
+  sections: ReturnType<typeof resolveCompactConfig>['sections']
+  showSectionContent: boolean
+}) {
+  const rows = [
+    {
+      key: 'hardware' as const,
+      title: 'TEE Hardware Verified',
+      ok: reportV2.instances.every((i) => i.verification.hardwareValid),
+      detail: `${reportV2.instances[0]?.tee.toUpperCase() ?? 'TEE'} · ${reportV2.summary.verifiedInstances}/${reportV2.summary.totalInstances} instance(s)`,
+    },
+    {
+      key: 'os' as const,
+      title: 'Operating System Verified',
+      ok: reportV2.instances.every((i) => i.verification.osValid),
+      detail: reportV2.instances[0]?.imageVersion ?? 'dstack',
+    },
+    {
+      key: 'sourceCode' as const,
+      title: 'Source Code Verified',
+      ok: reportV2.instances.every((i) => i.verification.sourceCodeValid),
+      detail: reportV2.contractFacts?.isComposeHashRegistered
+        ? 'Compose hash registered on-chain'
+        : 'Compose hash attested in RTMR3',
+    },
+    {
+      key: 'zeroTrust' as const,
+      title: 'Network End-to-End Encrypted',
+      ok: Boolean(reportV2.gateway.baseDomain || reportV2.app.domain),
+      detail: reportV2.gateway.baseDomain || reportV2.app.domain,
+    },
+    {
+      key: 'authority' as const,
+      title: 'Distributed Root-of-Trust Verified',
+      ok: Boolean(reportV2.kms.slug || reportV2.kms.version),
+      detail: reportV2.kms.slug ?? reportV2.kms.version,
+    },
+  ].filter((row) => sections[row.key])
+
+  return (
+    <div className="divide-y divide-border border-t border-border">
+      {rows.map((row) => (
+        <div key={row.key} className="space-y-1 px-5 py-3">
+          <SectionHeader title={row.title} />
+          {showSectionContent && (
+            <p className="truncate pl-8 font-mono text-xs text-muted-foreground">
+              {row.ok ? row.detail : 'Verification attention required'}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // Main Compact Report Widget Component
 const CompactReportWidget: React.FC<{
   config?: CompactReportWidgetConfig
   app?: AppWithTask
 }> = ({config = {}, app: appProp}) => {
   const [appFromAtom] = useAtom(appWithTaskAtom)
+  const {attestationData, reportV2} = useAttestationData()
   const app = appProp || appFromAtom
 
   if (!app) {
     return null
   }
 
-  // Merge with default config
-  const finalConfig = {
-    ...DEFAULT_CONFIG,
-    ...config,
-    sections: {
-      ...DEFAULT_CONFIG.sections,
-      ...(config.sections || {}),
-    },
-  }
-
-  // Filter sections based on config
+  const finalConfig = resolveCompactConfig(config)
   const visibleSections = ALL_TRUST_SECTIONS.filter((section) => {
     const configKey = SECTION_CONFIG_MAP[section.id]
     return configKey ? finalConfig.sections[configKey] : true
@@ -206,7 +286,6 @@ const CompactReportWidget: React.FC<{
     <div
       className={`${finalConfig.embedded ? 'relative' : 'relative p-4'} ${finalConfig.darkMode ? 'dark' : ''}`}
     >
-      {/* Dotted background layer - only show when not embedded */}
       {!finalConfig.embedded && (
         <div
           className="absolute inset-0 pointer-events-none opacity-15"
@@ -218,16 +297,15 @@ const CompactReportWidget: React.FC<{
         />
       )}
 
-      {/* Widget content - unified card */}
       <div className={cardClassName}>
-        {/* Top branding - Phala Trust Certificate */}
         {finalConfig.showBranding && <TopBranding />}
 
-        {/* App Info and Verification Status section */}
         <div className="pt-4">
           <ReportHeader
             app={app}
-            showAttributes={finalConfig.showAppInfo && finalConfig.showAttributes}
+            showAttributes={
+              finalConfig.showAppInfo && finalConfig.showAttributes
+            }
             showVerificationStatus={true}
             showTrustCenterButton={finalConfig.showTrustCenterButton}
             showAppInfo={finalConfig.showAppInfo}
@@ -236,32 +314,24 @@ const CompactReportWidget: React.FC<{
           />
         </div>
 
-        {/* Add top padding when both branding and app info are hidden */}
         <div className={!finalConfig.showBranding ? 'pt-0' : ''}>
-          {visibleSections.map((section) => (
-            <TrustSection
-              key={section.id}
-              section={section}
-              defaultExpanded={finalConfig.defaultExpanded}
-              showContent={finalConfig.showSectionContent}
+          {attestationData.length > 0 ? (
+            visibleSections.map((section) => (
+              <TrustSection
+                key={section.id}
+                section={section}
+                defaultExpanded={finalConfig.defaultExpanded}
+                showContent={finalConfig.showSectionContent}
+              />
+            ))
+          ) : reportV2 ? (
+            <V2CompactSections
+              reportV2={reportV2}
+              sections={finalConfig.sections}
+              showSectionContent={finalConfig.showSectionContent}
             />
-          ))}
+          ) : null}
         </div>
-
-        {/* Powered by Phala footer */}
-        {finalConfig.showBranding && (
-          <div className="border-t border-border/50 px-5 py-3 bg-muted/20">
-            <a
-              href="https://phala.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <span>Powered by</span>
-              <span className="font-semibold">Phala</span>
-            </a>
-          </div>
-        )}
       </div>
     </div>
   )

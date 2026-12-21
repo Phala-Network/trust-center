@@ -1,18 +1,42 @@
-/* Phala v3 typography — adopted from website-nextjs/src/app/theme/typography.css.
-   Trust-center is en-only; per-locale Noto Serif CJK cascade omitted. */
+/* Phala v3 typography tokens — aligned with teehouse-ui/src/app/theme/typography.css */
 :root {
   --display-weight: 400;
+  --text-weight: 400;
   --v3-heading: "ABCArizonaFlare", Georgia, serif;
   --v3-body: "ABCDiatype", "Trebuchet MS", Arial, sans-serif;
   --v3-ui: "ABCDiatype", "Trebuchet MS", Arial, sans-serif;
-  --v3-mono: "SuisseIntlMono", ui-monospace, SFMono-Regular, "SF Mono", Menlo,
-    Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --v3-mono: "SuisseIntlMono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 @theme inline {
-  --font-sans: var(--v3-body);
   --font-display: var(--v3-heading);
+  --font-sans: var(--v3-body);
+  --font-text: var(--v3-body);
   --font-mono: var(--v3-mono);
+
+  --text-caption: 11px;
+  --leading-caption: 1.2;
+  --text-eyebrow: 11px;
+  --leading-eyebrow: 1.2;
+  --tracking-eyebrow: 0.08em;
+  --text-body-sm: 13px;
+  --leading-body-sm: 1.5;
+  --text-body: 15px;
+  --leading-body: 1.65;
+  --text-body-lg: 18px;
+  --leading-body-lg: 1.4;
+  --text-ui: 15px;
+  --leading-ui: 1.2;
+  --text-card-title: 24px;
+  --leading-card-title: 1.1;
+  --text-card-title--letter-spacing: -0.01em;
+  --text-section: 18px;
+  --leading-section: 1.4;
+
+  --tracking-display-md: -0.01em;
+  --tracking-display-lg: -0.02em;
+  --tracking-display-xl: -0.035em;
+  --leading-display: 1.1;
 }
 
 @layer base {
@@ -22,18 +46,58 @@
   }
 
   .font-display {
-    font-family: var(--font-display);
-    font-weight: var(--display-weight);
+    font-family: var(--v3-heading);
+    font-weight: 400;
+  }
+
+  h1 {
+    letter-spacing: var(--tracking-display-lg);
+  }
+
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--v3-body);
+    font-weight: 600;
     letter-spacing: 0;
   }
 
-  .font-sans {
-    font-family: var(--font-sans);
+  h2.font-display,
+  h3.font-display {
+    font-family: var(--v3-heading);
+    font-weight: 400;
+    letter-spacing: var(--tracking-display-md);
+  }
+
+  .font-sans,
+  .font-text {
+    font-family: var(--v3-body);
+    font-feature-settings: normal;
+    letter-spacing: normal;
   }
 
   .font-mono {
-    font-family: var(--font-mono);
-    font-feature-settings: "tnum" 1, "ss01" 1;
-    letter-spacing: 0.01em;
+    font-family: var(--v3-mono);
+    font-feature-settings: "tnum" 1, "zero" 1;
+    letter-spacing: 0;
   }
+}
+
+@utility section-title {
+  font-family: var(--v3-heading);
+  font-size: var(--text-section);
+  line-height: var(--leading-section);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+@utility eyebrow {
+  font-family: var(--v3-mono);
+  font-size: var(--text-eyebrow);
+  line-height: var(--leading-eyebrow);
+  font-weight: 500;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
 }

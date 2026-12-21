@@ -199,9 +199,9 @@ export default async function Image() {
             {label: 'dstack OS', colors: BADGE_COLORS.dstack},
             {label: 'Source Code', colors: BADGE_COLORS.github},
             {label: 'Zero Trust HTTPS', colors: BADGE_COLORS.e2e},
-          ].map((item, index) => (
+          ].map((item) => (
             <div
-              key={index}
+              key={item.label}
               style={{
                 display: 'flex',
                 alignItems: 'center',

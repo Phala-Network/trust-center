@@ -519,7 +519,7 @@ export class GatewayVerifier extends Verifier implements OwnDomain {
           resolve(pems.join('\n'))
         },
       )
-      socket.on('error', (err) =>
+      socket.on('error', (err: Error) =>
         reject(
           new Error(`TLS connection to ${host}:${port} failed: ${err.message}`),
         ),

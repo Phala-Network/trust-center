@@ -1,12 +1,13 @@
 'use client'
 
 import type {InfiniteData} from '@tanstack/react-query'
-import {Loader2} from 'lucide-react'
+import {AlertTriangle, Loader2} from 'lucide-react'
 import {parseAsArrayOf, parseAsString, useQueryStates} from 'nuqs'
 import {useEffect} from 'react'
 import {useInView} from 'react-intersection-observer'
 
 import {AppFilters} from '@/components/app-filters'
+import {Button} from '@/components/ui/button'
 import type {PaginatedApps} from '@/lib/db-types'
 import {useApps} from '@/lib/queries'
 import {AppList} from './app-list'
@@ -24,6 +25,8 @@ export function HomeClient({username}: {username?: string} = {}) {
     isFetchingNextPage,
     isLoading,
     isFetching,
+    isError,
+    refetch,
   } = useApps(
     {
       sortBy: 'appName',
@@ -33,27 +36,21 @@ export function HomeClient({username}: {username?: string} = {}) {
       perPage: 24,
     },
     {
-      // Keep previous data while fetching new data to prevent flicker
       placeholderData: (
         previousData: InfiniteData<PaginatedApps, number> | undefined,
       ) => previousData,
     },
   )
 
-  // Data is already transformed by select option in useApps
   const apps = data?.apps ?? []
   const total = data?.total ?? 0
+  const hasFilters = Boolean(keyword.trim()) || dstackVersions.length > 0
 
-  const hasFilters =
-    Boolean(keyword) || dstackVersions.length > 0
-
-  // Set up intersection observer for infinite scroll
   const {ref: loadMoreRef, inView} = useInView({
     threshold: 0,
-    rootMargin: '100px',
+    rootMargin: '120px',
   })
 
-  // Load more when the sentinel comes into view
   useEffect(() => {
     if (inView && hasNextPage && !isFetchingNextPage) {
       fetchNextPage()
@@ -62,36 +59,44 @@ export function HomeClient({username}: {username?: string} = {}) {
 
   return (
     <div className="w-full space-y-8">
-      <AppFilters username={username} />
+      <AppFilters
+        username={username}
+        isFetching={isFetching && !isFetchingNextPage}
+      />
 
-      {/* Loading state for initial load */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-24 gap-4">
-          <Loader2 className="h-12 w-12 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            Loading applications...
+        <div className="flex flex-col items-center justify-center gap-4 py-24">
+          <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
+          <p className="eyebrow text-muted-foreground">Loading applications…</p>
+        </div>
+      ) : isError && apps.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-3 rounded-[4px] border border-border bg-card px-4 py-16 text-center">
+          <AlertTriangle className="size-8 text-amber-600 dark:text-amber-400" />
+          <h3 className="text-base font-semibold text-foreground">
+            Failed to load applications
+          </h3>
+          <p className="max-w-md text-body-sm text-muted-foreground">
+            Could not fetch the verified application registry. Please try again.
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="mt-1 rounded-[4px]"
+          >
+            Retry
+          </Button>
         </div>
       ) : (
         <div className="relative">
-          {/* Subtle loading indicator for background fetches */}
-          {isFetching && !isFetchingNextPage && (
-            <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-10">
-              <div className="flex items-center gap-2 bg-muted/80 backdrop-blur-sm text-muted-foreground px-3 py-1.5 rounded-full text-xs border border-border/50">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                <span>Updating...</span>
-              </div>
-            </div>
-          )}
           <AppList apps={apps} hasFilters={hasFilters} total={total} />
 
-          {/* Infinite scroll sentinel */}
           {hasNextPage && (
-            <div ref={loadMoreRef} className="py-8 flex justify-center">
+            <div ref={loadMoreRef} className="flex justify-center py-8">
               {isFetchingNextPage && (
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Loader2 className="h-5 w-5 animate-spin" />
-                  <span className="text-sm">Loading more...</span>
+                  <span className="text-sm">Loading more…</span>
                 </div>
               )}
             </div>

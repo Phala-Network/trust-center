@@ -28,6 +28,13 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant fine-hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 @plugin "@tailwindcss/typography";
 
 @utility container {
@@ -39,21 +46,32 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    background-color: var(--background);
+  }
   body {
-    @apply bg-background text-foreground overflow-x-hidden;
+    @apply overflow-x-hidden bg-background text-foreground;
+    font-family: var(--v3-body);
+    text-underline-offset: 0.2em;
+  }
+  * {
+    text-decoration-thickness: 0.09em;
+    text-decoration-skip-ink: auto;
+  }
+  h1 {
+    @apply font-display;
   }
   h1,
   h2,
   h3 {
-    @apply font-display;
+    text-wrap: balance;
   }
 
   ::selection {
-    @apply bg-primary/40;
+    @apply bg-primary-200 text-base-950 dark:bg-primary-300/30 dark:text-base-50;
   }
 
-  /* Phala v3 icon restyle — square caps, miter joins, 1.25 stroke.
-     Bauhaus / CLI lineage. Differentiates from default lucide round/round. */
+  /* Phala v3 icon restyle — square caps, miter joins, 1.25 stroke. */
   .lucide {
     stroke-width: 1.25;
     stroke-linecap: square;
@@ -61,6 +79,221 @@
   }
 }
 
+@layer components {
+  .phala-code-block {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border-radius: 4px;
+    border: 1px solid var(--base-800);
+    background-color: var(--base-950);
+    padding: 0.75rem 1rem;
+    font-family: var(--v3-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--base-100);
+  }
+
+  .phala-code-block code,
+  .phala-code-block pre {
+    color: inherit;
+  }
+
+  .phala-code-block .hljs {
+    background: transparent !important;
+  }
+
+  /* Schematic architectural grid backdrop */
+  .tc-grid-bg {
+    background-image:
+      linear-gradient(to right, oklch(0.0909 0.0041 150.95 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, oklch(0.0909 0.0041 150.95 / 0.045) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .dark .tc-grid-bg {
+    background-image:
+      linear-gradient(to right, oklch(0.983 0.0034 145.55 / 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, oklch(0.983 0.0034 145.55 / 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* Glowing animated ReactFlow edges on the dark proof canvas */
+  .react-flow__edge.tc-edge-active path.react-flow__edge-path {
+    stroke: oklch(0.8962 0.1971 123.29) !important;
+    stroke-width: 2.75px !important;
+    filter: drop-shadow(0 0 6px oklch(0.8962 0.1971 123.29 / 0.65));
+    stroke-dasharray: 7 5;
+    animation: tc-edge-flow 0.75s linear infinite;
+  }
+
+  .react-flow__edge.tc-edge-idle path.react-flow__edge-path {
+    stroke-dasharray: 5 6;
+    animation: tc-edge-flow 2.4s linear infinite;
+  }
+}
+
 .v3-chrome {
   font-family: var(--v3-ui);
+}
+
+@theme inline {
+  --animate-boot-sweep: boot-sweep 1.8s ease-in-out infinite;
+  --animate-approval-ring-breathe: approval-ring-breathe 2.8s ease-in-out infinite;
+  --animate-approval-ring-ripple: approval-ring-ripple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  --animate-approval-rail-pulse: approval-rail-pulse 2.4s ease-in-out infinite;
+  --animate-rail-pulse-vertical: rail-pulse-vertical 2.2s ease-in-out infinite;
+  --animate-approval-gate-scan: approval-gate-scan 3.6s ease-in-out infinite;
+  --animate-approval-block-glow: approval-block-glow 2.6s ease-in-out infinite;
+  --animate-approval-done-ring: approval-done-ring 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --animate-approval-check-in: approval-check-in 450ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  --animate-approval-stage-in: approval-stage-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-proof-dash: tc-edge-flow 1.4s linear infinite;
+
+  @keyframes boot-sweep {
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(220%);
+    }
+  }
+
+  @keyframes approval-ring-breathe {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(0.98);
+    }
+    50% {
+      opacity: 0.95;
+      transform: scale(1.04);
+    }
+  }
+
+  @keyframes approval-ring-ripple {
+    0% {
+      opacity: 0.78;
+      transform: scale(0.95);
+    }
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(1.8);
+    }
+  }
+
+  @keyframes approval-rail-pulse {
+    0% {
+      opacity: 0;
+      transform: translateX(-20%);
+    }
+    18% {
+      opacity: 0.9;
+    }
+    78% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(480%);
+    }
+  }
+
+  @keyframes rail-pulse-vertical {
+    0% {
+      opacity: 0;
+      transform: translateY(-20%);
+    }
+    20% {
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(320%);
+    }
+  }
+
+  @keyframes approval-gate-scan {
+    0%,
+    100% {
+      opacity: 0.16;
+      transform: translateY(4%);
+    }
+    50% {
+      opacity: 0.55;
+      transform: translateY(92%);
+    }
+  }
+
+  @keyframes approval-block-glow {
+    0%,
+    100% {
+      opacity: 0.14;
+    }
+    50% {
+      opacity: 0.52;
+    }
+  }
+
+  @keyframes approval-done-ring {
+    0% {
+      opacity: 0.75;
+      transform: scale(0.85);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.7);
+    }
+  }
+
+  @keyframes approval-check-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.55);
+    }
+    65% {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes approval-stage-in {
+    0% {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes tc-edge-flow {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

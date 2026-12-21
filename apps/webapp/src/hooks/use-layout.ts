@@ -1,5 +1,5 @@
 import {useAtom} from 'jotai'
-import {useCallback, useEffect, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useSyncExternalStore} from 'react'
 
 import {useAttestationData} from '@/components/attestation-data-context'
 import {
@@ -20,9 +20,37 @@ export interface LayoutState {
   resetLayout: () => void
 }
 
+const emptySubscribe = () => () => {}
+const getIsClientSnapshot = () => true
+const getIsClientServerSnapshot = () => false
+
+function subscribeWindowWidth(onStoreChange: () => void) {
+  let animationFrameId = 0
+  const handleResize = () => {
+    cancelAnimationFrame(animationFrameId)
+    animationFrameId = requestAnimationFrame(onStoreChange)
+  }
+  window.addEventListener('resize', handleResize)
+  return () => {
+    window.removeEventListener('resize', handleResize)
+    cancelAnimationFrame(animationFrameId)
+  }
+}
+
+const getWindowWidthSnapshot = () => window.innerWidth
+const getWindowWidthServerSnapshot = () => 1200
+
 export function useLayout(): LayoutState {
-  const [isClient, setIsClient] = useState(false)
-  const [windowWidth, setWindowWidth] = useState(1200)
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    getIsClientSnapshot,
+    getIsClientServerSnapshot,
+  )
+  const windowWidth = useSyncExternalStore(
+    subscribeWindowWidth,
+    getWindowWidthSnapshot,
+    getWindowWidthServerSnapshot,
+  )
   const {
     panels: views,
     setPanels: setViews,
@@ -36,28 +64,6 @@ export function useLayout(): LayoutState {
     () => Boolean(selectedObjectId),
     [selectedObjectId],
   )
-
-  // Initialize client-side width and handle resize
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    setIsClient(true)
-    setWindowWidth(window.innerWidth)
-
-    let animationFrameId: number
-    const handleResize = () => {
-      cancelAnimationFrame(animationFrameId)
-      animationFrameId = requestAnimationFrame(() => {
-        setWindowWidth(window.innerWidth)
-      })
-    }
-
-    window.addEventListener('resize', handleResize)
-    return () => {
-      window.removeEventListener('resize', handleResize)
-      cancelAnimationFrame(animationFrameId)
-    }
-  }, [])
 
   // Update panels based on window width, compact mode, and selected object
   useEffect(() => {

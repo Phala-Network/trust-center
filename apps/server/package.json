@@ -11,19 +11,19 @@
     "clean": "rm -rf node_modules .turbo"
   },
   "devDependencies": {
-    "@types/pg": "^8.16.0"
+    "@types/pg": "^8.23.1"
   },
   "dependencies": {
-    "@elysiajs/bearer": "^1.4.2",
-    "@elysiajs/cron": "^1.4.1",
-    "@elysiajs/openapi": "^1.4.13",
+    "@elysiajs/bearer": "^1.4.4",
+    "@elysiajs/cron": "^1.4.2",
+    "@elysiajs/openapi": "^1.4.17",
     "@phala/dstack-verifier": "workspace:*",
     "@phala/trust-center-db": "workspace:*",
     "@t3-oss/env-core": "catalog:",
-    "bullmq": "^5.66.5",
+    "bullmq": "^5.81.6",
     "date-fns": "catalog:",
-    "elysia": "^1.4.21",
-    "ioredis": "^5.9.1",
+    "elysia": "^1.4.33",
+    "ioredis": "^5.11.1",
     "viem": "catalog:",
     "zod": "catalog:"
   }

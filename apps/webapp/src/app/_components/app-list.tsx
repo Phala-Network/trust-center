@@ -1,6 +1,6 @@
 'use client'
 
-import {SearchX} from 'lucide-react'
+import {ArrowUpRight, SearchX} from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import {memo} from 'react'
@@ -19,25 +19,26 @@ const AppCard = memo(function AppCard({app}: {app: AppWithTask}) {
     app.task.dataObjects,
   )
 
-  // Determine display name: use profile displayName if available, fallback to appName
   const displayName = app.profile?.displayName || app.appName
-  // Show workspace displayName (all apps should have featured builder workspace profile)
   const displayOwner = app.workspaceProfile?.displayName || undefined
-  // Use customDomain if available, otherwise fallback to domain
   const displayDomain = app.profile?.customDomain || app.domain
-
-  // Avatar priority: app → workspace
   const avatarUrl =
     app.profile?.fullAvatarUrl || app.workspaceProfile?.fullAvatarUrl
 
   return (
     <Link
       href={`/app/${app.id}`}
-      className="group block overflow-hidden rounded-[4px] border border-border bg-card transition-colors hover:border-primary-700 dark:hover:border-primary"
+      className="group relative flex flex-col overflow-hidden rounded-[4px] border border-border bg-card transition-colors hover:border-primary-700 dark:hover:border-primary"
     >
+      {/* Top schematic lime verification rail on hover */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] origin-left scale-x-0 bg-primary transition-transform duration-300 ease-out group-hover:scale-x-100"
+      />
+
       {/* Identity row */}
       <div className="border-border border-b p-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start gap-3">
           {avatarUrl ? (
             <Avatar className="size-12 shrink-0 rounded-[4px] border border-border">
               <AvatarImage
@@ -58,19 +59,28 @@ const AppCard = memo(function AppCard({app}: {app: AppWithTask}) {
             />
           )}
           <div className="flex min-w-0 flex-1 flex-col">
-            {displayOwner && (
-              <p className="truncate font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-                {displayOwner}
-              </p>
-            )}
-            <h3 className="truncate font-display text-lg leading-tight text-foreground">
+            <div className="flex items-center justify-between gap-2">
+              {displayOwner ? (
+                <p className="eyebrow text-muted-foreground">{displayOwner}</p>
+              ) : (
+                <span className="eyebrow text-muted-foreground">App</span>
+              )}
+              <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-primary-800 dark:text-primary">
+                <span className="relative flex size-1.5 items-center justify-center">
+                  <span className="absolute inline-flex size-full animate-[approval-ring-ripple_2.6s_cubic-bezier(0.22,1,0.36,1)_infinite] rounded-full bg-primary/70" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-primary-600 dark:bg-primary" />
+                </span>
+                <ArrowUpRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+              </span>
+            </div>
+            <h3 className="mt-0.5 break-words font-display text-lg leading-snug text-foreground">
               {displayName}
             </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {badges.versionBadge.show && (
                 <Badge
                   variant="secondary"
-                  className="flex h-5 items-center gap-1.5 rounded-[4px] px-2 font-mono text-[10px]"
+                  className="flex h-5 items-center gap-1.5 rounded-[4px] px-2 font-mono text-[11px]"
                 >
                   <Image
                     src="/dstack.svg"
@@ -92,7 +102,7 @@ const AppCard = memo(function AppCard({app}: {app: AppWithTask}) {
               {badges.kmsBadge.show && (
                 <Badge
                   variant="outline"
-                  className="h-5 rounded-[4px] px-2 font-mono text-[10px] uppercase tracking-wider"
+                  className="h-5 rounded-[4px] px-2 font-mono text-[11px] uppercase"
                 >
                   {badges.kmsBadge.text}
                 </Badge>
@@ -102,32 +112,35 @@ const AppCard = memo(function AppCard({app}: {app: AppWithTask}) {
         </div>
       </div>
 
-      {/* Metadata grid */}
-      <dl className="divide-y divide-border">
-        <div className="flex items-center gap-3 px-4 py-2 text-sm">
-          <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+      {/* Metadata grid — teehouse rule: wrap cleanly instead of silently clipping */}
+      <dl className="mt-auto divide-y divide-border">
+        <div className="flex items-baseline gap-3 px-4 py-2 text-xs">
+          <dt className="w-[72px] shrink-0 font-mono text-[11px] uppercase text-muted-foreground">
             Domain
           </dt>
-          <dd className="min-w-0 flex-1 truncate text-foreground">
+          <dd className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">
             {displayDomain}
           </dd>
         </div>
-        <div className="flex items-center gap-3 px-4 py-2 text-sm">
-          <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
+        <div className="flex items-baseline gap-3 px-4 py-2 text-xs">
+          <dt className="w-[72px] shrink-0 font-mono text-[11px] uppercase text-muted-foreground">
             Contract
           </dt>
           <dd
-            className="min-w-0 flex-1 truncate font-mono text-xs text-foreground"
+            className="min-w-0 flex-1 break-all font-mono text-xs text-foreground"
             title={app.contractAddress}
           >
             {app.contractAddress}
           </dd>
         </div>
-        <div className="flex items-center gap-3 px-4 py-2 text-sm">
-          <dt className="w-[72px] shrink-0 font-mono text-[10px] uppercase tracking-[.14em] text-muted-foreground">
-            Created
+        <div className="flex items-baseline gap-3 px-4 py-2 text-xs">
+          <dt className="w-[72px] shrink-0 font-mono text-[11px] uppercase text-muted-foreground">
+            Verified
           </dt>
-          <dd className="min-w-0 flex-1 font-mono text-xs text-muted-foreground">
+          <dd
+            suppressHydrationWarning
+            className="min-w-0 flex-1 font-mono text-xs tabular-nums text-muted-foreground"
+          >
             {new Date(app.task.createdAt).toLocaleString('en-US', {
               year: 'numeric',
               month: 'short',
@@ -152,14 +165,14 @@ interface AppListProps {
 export function AppList({apps, hasFilters = false, total}: AppListProps) {
   if (apps.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center px-4 py-24 text-center">
-        <div className="mb-6 rounded-[4px] border border-border bg-muted/40 p-5">
-          <SearchX className="size-10 text-muted-foreground" />
+      <div className="flex flex-col items-center justify-center rounded-[4px] border border-border bg-card px-4 py-20 text-center">
+        <div className="mb-5 rounded-[4px] border border-border bg-muted/40 p-4">
+          <SearchX className="size-8 text-muted-foreground" />
         </div>
-        <h3 className="mb-2 font-display text-2xl text-foreground">
+        <h3 className="mb-2 text-base font-semibold text-foreground">
           {hasFilters ? 'No matches found' : 'No applications yet'}
         </h3>
-        <p className="max-w-md leading-relaxed text-muted-foreground">
+        <p className="max-w-md text-body-sm text-muted-foreground">
           {hasFilters
             ? "Try adjusting your search terms or filters to find what you're looking for."
             : 'No verified applications are available at the moment.'}
@@ -168,12 +181,12 @@ export function AppList({apps, hasFilters = false, total}: AppListProps) {
     )
   }
 
-  const displayTotal = total ?? apps.length
+  const displayTotal = Number(total ?? apps.length)
 
   return (
     <div className="w-full">
       <div className="mb-4 flex items-center justify-between">
-        <p className="font-mono text-[11px] uppercase tracking-[.14em] text-muted-foreground">
+        <p className="eyebrow text-muted-foreground">
           {apps.length === displayTotal ? (
             <>
               {displayTotal}{' '}

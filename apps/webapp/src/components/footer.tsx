@@ -20,7 +20,11 @@ const COLUMNS: Array<{
     title: 'Build',
     links: [
       {label: 'Phala Cloud', href: 'https://cloud.phala.com', external: true},
-      {label: 'dstack', href: 'https://github.com/Dstack-TEE/dstack', external: true},
+      {
+        label: 'dstack',
+        href: 'https://github.com/Dstack-TEE/dstack',
+        external: true,
+      },
       {
         label: 'CLI',
         href: 'https://docs.phala.com/phala-cloud/phala-cloud-cli/overview',
@@ -31,7 +35,11 @@ const COLUMNS: Array<{
   {
     title: 'Proof',
     links: [
-      {label: 'How it works', href: '/#how-it-works'},
+      {
+        label: 'How it works',
+        href: 'https://docs.phala.com/phala-cloud/attestation/overview',
+        external: true,
+      },
       {
         label: 'Open source repo',
         href: 'https://github.com/Phala-Network/trust-center',
@@ -58,7 +66,11 @@ const COLUMNS: Array<{
 ]
 
 const SOCIAL: Array<{label: string; href: string; Icon: typeof Github}> = [
-  {label: 'GitHub', href: 'https://github.com/Phala-Network/trust-center', Icon: Github},
+  {
+    label: 'GitHub',
+    href: 'https://github.com/Phala-Network/trust-center',
+    Icon: Github,
+  },
   {label: 'Twitter', href: 'https://phala.com/x', Icon: Twitter},
   {label: 'Docs', href: 'https://docs.phala.com', Icon: BookOpen},
 ]
@@ -69,7 +81,10 @@ export default function Footer() {
       <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12">
         <div className="grid gap-px border-x border-phala-blue-300 bg-phala-blue-300 sm:grid-cols-2 lg:grid-cols-4">
           {COLUMNS.map((col) => (
-            <div key={col.title} className="bg-phala-blue-50 p-6 md:p-8 dark:bg-phala-blue-900">
+            <div
+              key={col.title}
+              className="bg-phala-blue-50 p-6 md:p-8 dark:bg-phala-blue-900"
+            >
               <p className="mb-4 font-mono text-[11px] uppercase tracking-[.14em] text-foreground/70">
                 {col.title}
               </p>
