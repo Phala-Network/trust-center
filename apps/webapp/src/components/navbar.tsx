@@ -29,7 +29,6 @@ import {
   MessageSquareCode,
   Network,
   Newspaper,
-  Rocket,
   Scale,
   SearchCheck,
   Server,
@@ -448,12 +447,6 @@ const resourcesMenu: MegaMenuConfig = {
     {
       title: 'For Teams',
       items: [
-        {
-          title: 'Startups',
-          description: 'Credits and engineering help.',
-          href: '/startup-program',
-          icon: Rocket,
-        },
         {
           title: 'Enterprise AI',
           description: 'Security review and capacity planning.',
