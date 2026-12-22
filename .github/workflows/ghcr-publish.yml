@@ -240,7 +240,7 @@ jobs:
 
       - name: Update Phala Cloud CVM compose
         id: deploy
-        uses: Leechael/phala-deploy-action@feat/oidc-cli-bearer-compat
+        uses: Leechael/phala-deploy-action@v3
 
       - name: Show deploy outputs
         if: always()
